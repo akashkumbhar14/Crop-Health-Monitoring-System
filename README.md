@@ -21,6 +21,8 @@ Set a strong random `SECRET_KEY` in `backend/.env` before starting the API. Conf
 
 Development OTP codes appear in the backend logs. API docs are at `/docs` when debugging is enabled.
 
+From `backend/`, run `.venv/Scripts/python -m unittest discover -s tests -v` to check startup and mobile API routes with external services mocked.
+
 ## Mobile
 
 From the repository root, open `mobile`, run `npm ci`, and copy `.env.example` to `.env`. The example points to the host machine from the Android emulator. For a physical device, set the API URL to the computer's LAN address. Use HTTPS for deployed environments.

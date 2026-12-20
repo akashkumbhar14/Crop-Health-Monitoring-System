@@ -119,10 +119,12 @@ export default function ProfileScreen({ navigation }) {
         method: 'PUT', // Fixed to PUT method matching API route configurations
         headers,
         body: JSON.stringify({
-          crop_type: editCropType,
-          area_acres: editAreaAcres ? parseFloat(editAreaAcres) : null,
-          soil_type: editSoilType,
-          irrigation_type: editIrrigation,
+          farm: {
+            crop_type: editCropType,
+            area_acres: editAreaAcres ? parseFloat(editAreaAcres) : null,
+            soil_type: editSoilType,
+            irrigation_type: editIrrigation,
+          },
         }),
       })
       const data = await res.json()
