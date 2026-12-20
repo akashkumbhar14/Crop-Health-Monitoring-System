@@ -18,6 +18,9 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     logger.info(f"Starting {settings.APP_NAME} [{settings.APP_ENV}]...")
 
+    if not settings.SECRET_KEY.strip():
+        raise RuntimeError("Set SECRET_KEY in backend/.env before starting the API.")
+
     # Connect MongoDB
     await connect_db()
     logger.info("MongoDB connected")

@@ -34,3 +34,10 @@ langgraph
 langchain 
 langchain-core 
 langchain-community
+langchain-groq
+langchain-openai
+langchain-chroma
+langchain-text-splitters
+cloudinary
+Pillow
+pypdf

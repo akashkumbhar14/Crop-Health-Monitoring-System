@@ -17,6 +17,7 @@ class FarmDetails(BaseModel):
     location: Optional[GeoLocation] = None
     area_acres: Optional[float] = Field(None, gt=0, example=5.5)
     crop_type: Optional[str] = Field(None, example="sugarcane")
+    irrigation_type: Optional[str] = None
     soil_type: Optional[str] = Field(None, example="black cotton")
     planting_date: Optional[datetime] = None
 

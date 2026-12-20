@@ -18,9 +18,13 @@ async def send_otp_sms(phone: str, otp: str) -> bool:
     Returns True on success, False on failure.
     Falls back to console log in development mode.
     """
-    if settings.APP_ENV == "development" or not settings.TWILIO_ACCOUNT_SID:
+    if settings.APP_ENV == "development":
         logger.info(f"DEV OTP for {phone}: {otp}")
         return True
+
+    if not all((settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN, settings.TWILIO_PHONE_NUMBER)):
+        logger.error("Twilio SMS is not configured")
+        return False
 
     try:
         from twilio.rest import Client

@@ -1,6 +1,4 @@
-const LOCAL_IP = '192.168.0.105'
-
-export const BASE_URL = `http://${LOCAL_IP}:8000`
+export const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
 
 export const API = {
   SEND_OTP: `${BASE_URL}/api/v1/auth/send-otp`,

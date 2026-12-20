@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     DEBUG: bool = True
 
     # ── Security ──────────────────────────────────────────────────────────
-    SECRET_KEY: str = "change-this-in-production"
+    SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     ML_CONFIDENCE_THRESHOLD: float = 0.60      # below this = uncertain
 
     # ── RAG (Chroma vector store) ─────────────────────────────────────────
+    OPENAI_API_KEY: str = ""
     CHROMA_DB_PATH: str = "app/ai/rag/chroma_db"
     RAG_COLLECTION_NAME: str = "sugarcane_knowledge"
     RAG_TOP_K: int = 4

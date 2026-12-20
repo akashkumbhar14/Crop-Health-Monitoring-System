@@ -101,7 +101,12 @@ class FarmerService:
         if data.language:
             update_data["language"] = data.language
         if data.farm:
-            update_data["farm"] = data.farm.model_dump(exclude_none=True)
+            for field, value in data.farm.model_dump(exclude_none=True).items():
+                update_data[f"farm.{field}"] = value
+            await self.col.update_one(
+                {"_id": ObjectId(farmer_id), "farm": None},
+                {"$set": {"farm": {}}},
+            )
 
         result = await self.col.update_one(
             {"_id": ObjectId(farmer_id)},

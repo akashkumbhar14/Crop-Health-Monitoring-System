@@ -1,10 +1,10 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, status
 from app.db.mongodb import get_db
 from app.schemas.farmer_schema import (
     SendOTPRequest, VerifyOTPRequest, CompleteProfileRequest,
     RefreshTokenRequest, UpdateFarmRequest,
-    OTPSentResponse, TokenResponse, FarmerProfileResponse, MessageResponse,
+    OTPSentResponse, TokenResponse, FarmerProfileResponse,
 )
 from app.services.farmer_service import FarmerService
 from app.core.otp import generate_otp, send_otp_sms, store_otp, verify_otp
@@ -90,7 +90,9 @@ async def complete_profile(
     db=Depends(get_db),
 ):
     service = FarmerService(db)
-    updated = await service.complete_profile(request.phone, request)
+    if request.phone != farmer["phone"]:
+        raise HTTPException(status_code=403, detail="Profile phone does not match your account.")
+    updated = await service.complete_profile(farmer["phone"], request)
 
     return FarmerProfileResponse(
         id=updated["id"],
@@ -188,15 +190,14 @@ async def update_farm(
         is_profile_complete=updated.get("is_profile_complete", False),
     )
 
-# @router.patch("/auth/me")
 @router.put("/me")
 async def update_profile(
-    request: Request,
+    request: UpdateFarmRequest,
     db=Depends(get_db),
     farmer=Depends(get_current_farmer),
 ):
     """Update farmer profile (name, language)."""
-    body = await request.json()
+    body = request.model_dump(exclude_none=True)
     update_data = {}
     if "name" in body and body["name"].strip():
         update_data["name"] = body["name"].strip()
@@ -208,34 +209,4 @@ async def update_profile(
         {"_id": farmer["_id"]},
         {"$set": update_data}
     )
-    updated = await db.farmers.find_one({"_id": farmer["_id"]})
-    updated["id"] = str(updated.pop("_id"))
-    return updated
-
-
-# @router.patch("/auth/me/farm")
-@router.put("/me/farm")
-async def update_farm(
-    request: Request,
-    db=Depends(get_db),
-    farmer=Depends(get_current_farmer),
-):
-    """Update farmer farm details."""
-    body = await request.json()
-    update_data = {}
-    if "crop_type" in body:
-        update_data["farm.crop_type"] = body["crop_type"]
-    if "area_acres" in body and body["area_acres"] is not None:
-        update_data["farm.area_acres"] = float(body["area_acres"])
-    if "soil_type" in body:
-        update_data["farm.soil_type"] = body["soil_type"]
-    if "irrigation_type" in body:
-        update_data["farm.irrigation_type"] = body["irrigation_type"]
-    if update_data:
-        await db.farmers.update_one(
-            {"_id": farmer["_id"]},
-            {"$set": update_data}
-        )
-    updated = await db.farmers.find_one({"_id": farmer["_id"]})
-    updated["id"] = str(updated.pop("_id"))
-    return updated
+    return await FarmerService(db).get_by_id(str(farmer["_id"]))

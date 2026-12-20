@@ -4,3 +4,7 @@ __pycache__
 __init__.py
 dataset
 logs
+.env.*
+!.env.example
+/uploads/
+/app/ai/rag/chroma_db/
