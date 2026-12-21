@@ -1,9 +1,10 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from bson import ObjectId
+from pymongo import ReturnDocument
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from fastapi import HTTPException, status
-from app.schemas.farmer_schema import CompleteProfileRequest, UpdateFarmRequest
+from app.schemas.farmer_schema import CompleteProfileRequest, UpdateFarmRequest, UpdateProfileRequest
 
 logger = logging.getLogger(__name__)
 
@@ -32,18 +33,16 @@ class FarmerService:
 
     async def get_by_id(self, farmer_id: str) -> dict | None:
         """Returns farmer document by ID or None."""
-        try:
-            doc = await self.col.find_one({"_id": ObjectId(farmer_id)})
-            return _serialize_farmer(doc) if doc else None
-        except Exception:
+        if not ObjectId.is_valid(farmer_id):
             return None
+        return _serialize_farmer(await self.col.find_one({"_id": ObjectId(farmer_id)}))
 
     async def create_farmer(self, phone: str) -> dict:
         """
         Creates minimal farmer record on first OTP verification.
         Profile completed in second step via complete_profile.
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         doc = {
             "phone": phone,
             "name": None,
@@ -60,71 +59,56 @@ class FarmerService:
         return _serialize_farmer(doc)
 
     async def complete_profile(
-        self, phone: str, data: CompleteProfileRequest
+        self, farmer_id: str, data: CompleteProfileRequest
     ) -> dict:
         """
         Sets name, language, and farm details after OTP verification.
         Called from onboarding screen.
         """
-        farmer = await self.get_by_phone(phone)
-        if not farmer:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Farmer not found. Please verify OTP first.",
-            )
-
         update_data = {
             "name": data.name,
             "language": data.language,
             "is_profile_complete": True,
-            "updated_at": datetime.utcnow(),
+            "updated_at": datetime.now(timezone.utc),
         }
 
         if data.farm:
             update_data["farm"] = data.farm.model_dump(exclude_none=True)
 
-        await self.col.update_one(
-            {"phone": phone},
-            {"$set": update_data}
-        )
+        return await self._update({"_id": ObjectId(farmer_id)}, {"$set": update_data})
 
-        updated = await self.get_by_phone(phone)
-        logger.info(f"Profile completed for farmer: {phone}")
-        return updated
+    async def update_profile(self, farmer_id: str, data: UpdateProfileRequest) -> dict:
+        fields = data.model_dump(exclude_none=True)
+        if not fields:
+            raise HTTPException(status_code=400, detail="No valid fields to update")
+        fields["updated_at"] = datetime.now(timezone.utc)
+        return await self._update({"_id": ObjectId(farmer_id)}, {"$set": fields})
 
     async def update_farm(self, farmer_id: str, data: UpdateFarmRequest) -> dict:
-        """Updates farm details — called from settings screen."""
-        update_data = {"updated_at": datetime.utcnow()}
+        """Merge a partial farm update, including for older accounts with a null farm."""
+        fields = data.model_dump(exclude_none=True, exclude={"farm"})
+        fields["updated_at"] = datetime.now(timezone.utc)
+        assignments = {name: {"$literal": value} for name, value in fields.items()}
+        if data.farm is not None:
+            farm_fields = data.farm.model_dump(exclude_unset=True, mode="python")
+            if farm_fields:
+                assignments["farm"] = {
+                    "$mergeObjects": ["$farm", {"$literal": farm_fields}]
+                }
+        return await self._update({"_id": ObjectId(farmer_id)}, [{"$set": assignments}])
 
-        if data.name:
-            update_data["name"] = data.name
-        if data.language:
-            update_data["language"] = data.language
-        if data.farm:
-            for field, value in data.farm.model_dump(exclude_none=True).items():
-                update_data[f"farm.{field}"] = value
-            await self.col.update_one(
-                {"_id": ObjectId(farmer_id), "farm": None},
-                {"$set": {"farm": {}}},
-            )
-
-        result = await self.col.update_one(
-            {"_id": ObjectId(farmer_id)},
-            {"$set": update_data}
+    async def _update(self, query: dict, update: dict | list) -> dict:
+        doc = await self.col.find_one_and_update(
+            query, update, return_document=ReturnDocument.AFTER
         )
-
-        if result.matched_count == 0:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Farmer not found.",
-            )
-
-        return await self.get_by_id(farmer_id)
+        if doc is None:
+            raise HTTPException(status_code=404, detail="Farmer not found.")
+        return _serialize_farmer(doc)
 
     async def deactivate(self, farmer_id: str) -> bool:
         """Soft delete — sets is_active=False."""
         result = await self.col.update_one(
             {"_id": ObjectId(farmer_id)},
-            {"$set": {"is_active": False, "updated_at": datetime.utcnow()}}
+            {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc)}}
         )
         return result.modified_count > 0

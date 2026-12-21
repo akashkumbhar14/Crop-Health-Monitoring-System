@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native'
 import { COLORS, SIZES, FONTS, RADIUS, SHADOWS } from '../../constants/theme'
@@ -13,15 +15,20 @@ const LANGUAGES = [
 ]
 
 export default function CompleteProfileScreen({ navigation, route }) {
-  const { phone } = route.params
-  const { updateFarmer } = useAuth()
+  const { language: preferred } = useLanguage()
+  const [language, setLanguage] = useState(preferred)
+  const { t, notify } = useLanguage(language)
+  const styles = useThemedStyles(baseStyles)
+  const { farmer, updateFarmer, logout } = useAuth()
+  const phone = farmer?.phone || route.params?.phone
   const [name, setName] = useState('')
-  const [language, setLanguage] = useState('english')
+
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      Alert.alert('Error', 'Please enter your name')
+    if (loading) return
+    if (name.trim().length < 2 || name.trim().length > 100) {
+      notify('Error', 'Name must be between 2 and 100 characters.')
       return
     }
     setLoading(true)
@@ -29,12 +36,11 @@ export default function CompleteProfileScreen({ navigation, route }) {
       const res = await completeProfile({ phone, name: name.trim(), language })
       if (res.id) {
         updateFarmer(res)
-        navigation.replace('Main')
       } else {
-        Alert.alert('Error', res.detail || 'Failed to save profile')
+        notify('Error', 'Failed to save profile')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please try again.')
+      notify('Error', 'Network error. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -46,20 +52,20 @@ export default function CompleteProfileScreen({ navigation, route }) {
         <View style={styles.iconCircle}>
           <Text style={styles.icon}>👨‍🌾</Text>
         </View>
-        <Text style={styles.title}>Complete Profile</Text>
-        <Text style={styles.subtitle}>Tell us about yourself</Text>
+        <Text style={styles.title}>{t("Complete Profile")}</Text>
+        <Text style={styles.subtitle}>{t("Tell us about yourself")}</Text>
       </View>
 
       <View style={[styles.card, SHADOWS.large]}>
         <Input
-          label="Your Name"
+          label={t("Your Name")}
           value={name}
           onChangeText={setName}
-          placeholder="Enter your full name"
+          placeholder={t("Enter your full name")}
           autoCapitalize="words"
         />
 
-        <Text style={styles.sectionLabel}>Preferred Language</Text>
+        <Text style={styles.sectionLabel}>{t("Preferred Language")}</Text>
         <View style={styles.languageRow}>
           {LANGUAGES.map(lang => (
             <TouchableOpacity
@@ -75,15 +81,16 @@ export default function CompleteProfileScreen({ navigation, route }) {
           ))}
         </View>
 
-        <Button title="Start Farming 🌾" onPress={handleSubmit} loading={loading} style={styles.btn} />
+        <Button title={t("Start Farming 🌾")} onPress={handleSubmit} loading={loading} style={styles.btn} />
+        <Button title={t('Change Number')} variant="outline" onPress={logout} disabled={loading} style={styles.btn} />
       </View>
     </ScrollView>
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: 24, paddingTop: 60 },
+  content: { alignSelf: 'center', width: '100%', maxWidth: 520, padding: 24, paddingTop: 60 },
   header: { alignItems: 'center', marginBottom: 32 },
   iconCircle: { width: 90, height: 90, borderRadius: 45, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   icon: { fontSize: 44 },

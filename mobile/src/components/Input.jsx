@@ -1,32 +1,34 @@
+import { useTheme } from '../context/ThemeContext'
 import React, { useState } from 'react'
 import { View, TextInput, Text, StyleSheet, TouchableOpacity } from 'react-native'
-import { COLORS, RADIUS, SIZES, FONTS, SHADOWS } from '../constants/theme'
+import { COLORS, RADIUS, SIZES, FONTS } from '../constants/theme'
 
 export default function Input({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize, error, icon, style, inputStyle }) {
+  const { colors } = useTheme()
   const [focused, setFocused] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   return (
     <View style={[styles.wrapper, style]}>
-      {label && <Text style={styles.label}>{label}</Text>}
+      {label && <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>}
       <View style={[
         styles.container,
-        focused && styles.focused,
-        error && styles.errorBorder,
-        SHADOWS.small,
+        { backgroundColor: colors.backgroundCard, borderColor: error ? colors.error : focused ? colors.primary : colors.border },
+
       ]}>
         {icon && <View style={styles.iconWrap}>{icon}</View>}
         <TextInput
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          accessibilityLabel={label || placeholder}
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={secureTextEntry && !showPassword}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize || 'none'}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, inputStyle]}
+          style={[styles.input, { color: colors.textPrimary }, inputStyle]}
         />
         {secureTextEntry && (
           <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
@@ -34,7 +36,7 @@ export default function Input({ label, value, onChangeText, placeholder, secureT
           </TouchableOpacity>
         )}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && <Text accessibilityRole="alert" style={[styles.errorText, { color: colors.error }]}>{error}</Text>}
     </View>
   )
 }
@@ -54,7 +56,7 @@ const styles = StyleSheet.create({
   focused: { borderColor: COLORS.primaryMid, backgroundColor: '#FAFFFE' },
   errorBorder: { borderColor: COLORS.error },
   iconWrap: { marginRight: 10 },
-  input: { flex: 1, height: 50, fontSize: SIZES.base, color: COLORS.textPrimary },
+  input: { flex: 1, minHeight: 50, fontSize: SIZES.base, color: COLORS.textPrimary },
   eyeBtn: { padding: 4 },
   eyeText: { fontSize: 18 },
   errorText: { color: COLORS.error, fontSize: SIZES.sm, marginTop: 4 },

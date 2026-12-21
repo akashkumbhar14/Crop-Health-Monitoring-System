@@ -1,5 +1,6 @@
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from app.config import settings
+from app.core.otp import OTP_TTL_SECONDS
 import logging
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,11 @@ async def _create_indexes():
 
     # otp_store — auto-expire after 10 minutes
     await db.otp_store.create_index("phone", unique=True)
-    await db.otp_store.create_index("created_at", expireAfterSeconds=600)
+    await db.otp_store.create_index("created_at", expireAfterSeconds=OTP_TTL_SECONDS)
+
+    # orders
+    await db.orders.create_index([("farmer_id", 1), ("request_id", 1)], unique=True)
+    await db.orders.create_index([("farmer_id", 1), ("created_at", -1)])
 
     # disease_detections
     await db.disease_detections.create_index([("farmer_id", 1), ("detected_at", -1)])

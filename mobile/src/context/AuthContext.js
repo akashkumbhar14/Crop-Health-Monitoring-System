@@ -36,8 +36,16 @@ export function AuthProvider({ children }) {
       if (storedToken) {
         setToken(storedToken)
         try {
-          const { getMe } = require('../services/api')
-          const data = await getMe()
+          const { getMe, refreshSession } = require('../services/api')
+          let data = await getMe()
+          if (!data?.id) {
+            const refreshToken = await storage.getItem('refresh_token')
+            const session = refreshToken && await refreshSession(refreshToken)
+            if (session?.access_token) {
+              await login(session.access_token, session.refresh_token)
+              return
+            }
+          }
           if (data?.id) {
             setFarmer(data)
           } else {
@@ -54,11 +62,14 @@ export function AuthProvider({ children }) {
     }
   }
 
-  const login = async (accessToken, refreshToken, farmerData) => {
-    await storage.setItem('access_token', accessToken)
+  const login = async (accessToken, refreshToken) => {
+    const { getMe } = require('../services/api')
+    const profile = await getMe(accessToken)
+    if (!profile?.id) throw new Error('Unable to load farmer profile')
     await storage.setItem('refresh_token', refreshToken)
+    await storage.setItem('access_token', accessToken)
     setToken(accessToken)
-    setFarmer(farmerData)
+    setFarmer(profile)
   }
 
   const logout = async () => {

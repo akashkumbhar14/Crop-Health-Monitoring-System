@@ -6,7 +6,6 @@ import cloudinary.uploader
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends
 from app.config import settings
 from app.core.auth import get_current_farmer
-from app.ai.graph.crop_pipeline import crop_pipeline
 from app.memory.conversation_memory import ConversationMemory
 
 logger = logging.getLogger(__name__)
@@ -103,6 +102,7 @@ async def analyze_crop(
     }
 
     try:
+        from app.ai.graph.crop_pipeline import crop_pipeline
         result = await crop_pipeline.ainvoke(initial_state)
     except Exception as e:
         logger.error(f"Pipeline error: {e}", exc_info=True)

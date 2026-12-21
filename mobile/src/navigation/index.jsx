@@ -1,10 +1,12 @@
+import { ScanProvider } from '../context/ScanContext'
 import React, { useState } from 'react'
-import { NavigationContainer } from '@react-navigation/native'
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
-import { Image, StyleSheet, Platform } from 'react-native'
-import { COLORS, FONTS, SIZES } from '../constants/theme'
+import AppShell from './AppShell'
+import LoadingOverlay from '../components/LoadingOverlay'
 import { useAuth } from '../context/AuthContext'
+import { useTheme } from '../context/ThemeContext'
 
 // Import the animated splash screen wrapper setup
 import SplashScreen from '../screens/SplashScreen'
@@ -25,95 +27,18 @@ import 'react-native-gesture-handler'
 const Stack = createNativeStackNavigator()
 const Tab = createBottomTabNavigator()
 
-// Static asset mapping referencing local relative directories
-const TAB_ICONS = {
-  Home: {
-    active: require('../assets/icons/Home.png'),
-    inactive: require('../assets/icons/Home.png'),
-  },
-  Community: {
-    active: require('../assets/icons/Community.png'),
-    inactive: require('../assets/icons/Community.png'),
-  },
-  Market: {
-    active: require('../assets/icons/Market.png'),
-    inactive: require('../assets/icons/Market.png'),
-  },
-  Profile: {
-    active: require('../assets/icons/Profile.png'),
-    inactive: require('../assets/icons/Profile.png'),
-  },
-}
+const hideTabs = () => null
 
-// Icon rendering layout wrapper component
-function TabIcon({ name, focused }) {
-  const iconSource = focused ? TAB_ICONS[name].active : TAB_ICONS[name].inactive
+function MainTabs({ navigation, route }) {
   return (
-    <Image 
-      source={iconSource} 
-      style={[
-        styles.tabIconImage, 
-        { tintColor: focused ? COLORS.primary : COLORS.textMuted }
-      ]} 
-    />
-  )
-}
-
-function MainTabs() {
-  return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        // RESTORED: Standard flat layout footer design configuration
-        tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopColor: COLORS.border,
-          borderTopWidth: 1,
-          height: 60,
-          paddingBottom: 6,
-          paddingTop: 6,
-        },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarLabelStyle: {
-          fontSize: SIZES.xs,
-          fontWeight: FONTS.semiBold,
-        },
-      }}
-    >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="Home" focused={focused} />,
-          tabBarLabel: 'Home',
-        }}
-      />
-      <Tab.Screen
-        name="Community"
-        component={CommunityScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="Community" focused={focused} />,
-          tabBarLabel: 'Community',
-        }}
-      />
-      <Tab.Screen
-        name="Market"
-        component={MarketScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="Market" focused={focused} />,
-          tabBarLabel: 'Market',
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused }) => <TabIcon name="Profile" focused={focused} />,
-          tabBarLabel: 'Profile',
-        }}
-      />
-    </Tab.Navigator>
+    <AppShell navigation={navigation} route={route}>
+      <Tab.Navigator tabBar={hideTabs} screenOptions={{ headerShown: false }}>
+        <Tab.Screen name="Home" component={HomeScreen} />
+        <Tab.Screen name="Community" component={CommunityScreen} />
+        <Tab.Screen name="Market" component={MarketScreen} />
+        <Tab.Screen name="Profile" component={ProfileScreen} />
+      </Tab.Navigator>
+    </AppShell>
   )
 }
 
@@ -122,7 +47,6 @@ function AuthStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Phone" component={PhoneScreen} />
       <Stack.Screen name="OTP" component={OTPScreen} />
-      <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
     </Stack.Navigator>
   )
 }
@@ -134,12 +58,7 @@ function AppStack() {
       <Stack.Screen
         name="Result"
         component={ResultScreen}
-        options={{
-          title: 'Analysis Result',
-          headerStyle: { backgroundColor: COLORS.primary },
-          headerTintColor: '#fff',
-          headerTitleStyle: { fontWeight: FONTS.bold },
-        }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="Predict"
@@ -158,37 +77,22 @@ function AppStack() {
 export default function AppNavigator() {
   const { farmer, loading } = useAuth()
   
-  // Local toggle handling the transition away from the initial splash loop execution
+  const { dark } = useTheme()
   const [isSplashLoading, setIsSplashLoading] = useState(true)
+  if (isSplashLoading) return <SplashScreen onAnimationComplete={() => setIsSplashLoading(false)} />
+  if (loading) return <LoadingOverlay />
 
-  // 1. Prioritize displaying the full-screen branding splash block first
-  if (isSplashLoading) {
-    return <SplashScreen onAnimationComplete={() => setIsSplashLoading(false)} />
-  }
-
-  // 2. Fall back onto auth initialization loader state once splash fades out
-  if (loading) {
-    return (
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Phone" component={PhoneScreen} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    )
-  }
-
-  // 3. Mount standard verified application navigation workspace stacks
   return (
-    <NavigationContainer>
-      {farmer ? <AppStack /> : <AuthStack />}
+    <NavigationContainer theme={dark ? DarkTheme : DefaultTheme}>
+      {farmer?.is_profile_complete ? <ScanProvider key={farmer.id}><AppStack /></ScanProvider> : farmer ? <ProfileSetupStack /> : <AuthStack />}
     </NavigationContainer>
   )
 }
 
-const styles = StyleSheet.create({
-  tabIconImage: {
-    width: 24,
-    height: 24,
-    resizeMode: 'contain'
-  }
-})
+function ProfileSetupStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
+    </Stack.Navigator>
+  )
+}

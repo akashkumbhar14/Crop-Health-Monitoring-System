@@ -1,3 +1,6 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React from 'react'
 import {
   View, Text, StyleSheet, ScrollView, Image,
@@ -5,22 +8,28 @@ import {
 } from 'react-native'
 
 export default function ResultScreen({ route, navigation }) {
+  const { t, notify, language, locale } = useLanguage(route.params?.language)
+  const styles = useThemedStyles(baseStyles)
+  const { dark } = useTheme()
   const { result = {}, imageUri } = route.params || {}
   const { disease, summary, analysis = {}, treatment_plan = {}, message } = result
   const isHealthy = disease?.name?.toLowerCase() === 'healthy'
-  const confidence = disease?.confidence || 'N/A'
+  const confidence = disease?.confidence ?? '—'
+  const raw = parseFloat(confidence)
+  const percent = String(confidence).includes('%') || raw > 1 ? raw : raw * 100
+  const confidenceWidth = Number.isFinite(percent) ? Math.max(0, Math.min(percent, 100)) : 0
 
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `AgroAssist Report\nDisease: ${disease?.name || 'Unknown'}\nConfidence: ${confidence}\n\n${summary || ''}\n\nPowered by AgroAssist`,
+        message: `AgroAssist · ${t('Analysis Result')}\n${t(disease?.name || 'Result')} · ${t('AI Confidence')} ${confidence}\n${t(summary || message || '')}`,
       })
     } catch (e) {}
   }
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="#EFF6EE" barStyle="dark-content" />
+      <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
@@ -28,9 +37,7 @@ export default function ResultScreen({ route, navigation }) {
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>AgroAssist</Text>
-        <TouchableOpacity style={styles.notifBtn}>
-          <Text style={styles.notifIcon}>🔔</Text>
-        </TouchableOpacity>
+        <View style={{ width: 40 }} />
       </View>
 
       <ScrollView
@@ -44,14 +51,14 @@ export default function ResultScreen({ route, navigation }) {
             <Image source={{ uri: imageUri }} style={styles.cropImage} />
             {/* Disease Badge on image */}
             <View style={styles.diseaseBadge}>
-              <Text style={styles.diseaseBadgeText}>{disease?.name || 'Result'}</Text>
+              <Text style={styles.diseaseBadgeText}>{t(disease?.name || 'Result')}</Text>
             </View>
             {/* Confidence bar */}
             <View style={styles.confidenceBar}>
-              <Text style={styles.confidenceLabel}>AI Confidence</Text>
+              <Text style={styles.confidenceLabel}>{t("AI Confidence")}</Text>
               <View style={styles.confidenceTrack}>
                 <View style={[styles.confidenceFill, {
-                  width: `${parseFloat(confidence) * 100 || 90}%`,
+                  width: `${confidenceWidth}%`,
                   backgroundColor: isHealthy ? '#4CAF50' : '#FF5722'
                 }]} />
               </View>
@@ -64,7 +71,7 @@ export default function ResultScreen({ route, navigation }) {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionIcon}>⚡</Text>
-              <Text style={styles.sectionTitle}>Immediate Steps</Text>
+              <Text style={styles.sectionTitle}>{t("Immediate Steps")}</Text>
             </View>
             {treatment_plan.immediate_steps.map((step, i) => (
               <View key={i} style={styles.stepItem}>
@@ -84,7 +91,7 @@ export default function ResultScreen({ route, navigation }) {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionIcon}>💊</Text>
-              <Text style={styles.sectionTitle}>Recommended Treatments</Text>
+              <Text style={styles.sectionTitle}>{t("Recommended Treatments")}</Text>
             </View>
             {treatment_plan?.pesticides?.map((p, i) => (
               <View key={i} style={styles.treatmentItem}>
@@ -95,7 +102,7 @@ export default function ResultScreen({ route, navigation }) {
                   <Text style={styles.treatmentName}>{p.split('–')[0] || p}</Text>
                   <Text style={styles.treatmentDose}>{p.split('–')[1] || ''}</Text>
                 </View>
-                <TouchableOpacity style={styles.cartBtn}>
+                <TouchableOpacity accessibilityLabel={t('Market')} onPress={() => navigation.navigate('Main', { screen: 'Market' })} style={styles.cartBtn}>
                   <Text style={styles.cartIcon}>🛒</Text>
                 </TouchableOpacity>
               </View>
@@ -109,7 +116,7 @@ export default function ResultScreen({ route, navigation }) {
                   <Text style={styles.treatmentName}>{f.split('–')[0] || f}</Text>
                   <Text style={styles.treatmentDose}>{f.split('–')[1] || ''}</Text>
                 </View>
-                <TouchableOpacity style={styles.cartBtn}>
+                <TouchableOpacity accessibilityLabel={t('Market')} onPress={() => navigation.navigate('Main', { screen: 'Market' })} style={styles.cartBtn}>
                   <Text style={styles.cartIcon}>🛒</Text>
                 </TouchableOpacity>
               </View>
@@ -122,7 +129,7 @@ export default function ResultScreen({ route, navigation }) {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionIcon}>🛡</Text>
-              <Text style={styles.sectionTitle}>Prevention Measures</Text>
+              <Text style={styles.sectionTitle}>{t("Prevention Measures")}</Text>
             </View>
             {treatment_plan.prevention.map((p, i) => (
               <View key={i} style={styles.preventItem}>
@@ -134,13 +141,13 @@ export default function ResultScreen({ route, navigation }) {
         )}
 
         {/* Summary */}
-        {summary && (
+        {(summary || message) && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionIcon}>📋</Text>
-              <Text style={styles.sectionTitle}>Summary</Text>
+              <Text style={styles.sectionTitle}>{t("Summary")}</Text>
             </View>
-            <Text style={styles.summaryText}>{summary}</Text>
+            <Text style={styles.summaryText}>{t(summary || message)}</Text>
           </View>
         )}
 
@@ -149,8 +156,8 @@ export default function ResultScreen({ route, navigation }) {
           <View style={styles.followUpBanner}>
             <Text style={styles.followUpIcon}>📅</Text>
             <Text style={styles.followUpText}>
-              Re-check your crop in{' '}
-              <Text style={styles.followUpDays}>{treatment_plan.follow_up_days} days</Text>
+              {t('Re-check your crop in')}{' '}
+              <Text style={styles.followUpDays}>{treatment_plan.follow_up_days} {t('days')}</Text>
             </Text>
           </View>
         )}
@@ -159,14 +166,14 @@ export default function ResultScreen({ route, navigation }) {
         <View style={styles.actions}>
           <TouchableOpacity onPress={handleShare} style={styles.shareBtn}>
             <Text style={styles.shareBtnIcon}>↑</Text>
-            <Text style={styles.shareBtnText}>Share Report</Text>
+            <Text style={styles.shareBtnText}>{t("Share Report")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.scanAgainBtn}
           >
             <Text style={styles.scanAgainIcon}>🔬</Text>
-            <Text style={styles.scanAgainText}>Scan Again</Text>
+            <Text style={styles.scanAgainText}>{t("Scan Again")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -174,7 +181,7 @@ export default function ResultScreen({ route, navigation }) {
           onPress={() => navigation.navigate('Chat')}
           style={styles.chatBtn}
         >
-          <Text style={styles.chatBtnText}>💬  Ask Follow-up Question</Text>
+          <Text style={styles.chatBtnText}>{t("💬  Ask Follow-up Question")}</Text>
         </TouchableOpacity>
 
       </ScrollView>
@@ -182,7 +189,7 @@ export default function ResultScreen({ route, navigation }) {
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#EFF6EE' },
   header: {
     flexDirection: 'row',

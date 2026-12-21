@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import {
   View,
@@ -7,8 +9,6 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
-  StatusBar,
-  Platform,
   Dimensions
 } from 'react-native'
 
@@ -17,8 +17,8 @@ const { width } = Dimensions.get('window')
 const LANGUAGES = [
   { id: 'all', label: 'All' },
   { id: 'en', label: 'English' },
-  { id: 'mr', label: 'मराठी (Marathi)' },
-  { id: 'hi', label: 'हिन्दी (Hindi)' }
+  { id: 'mr', label: 'मराठी' },
+  { id: 'hi', label: 'हिन्दी' }
 ]
 
 const ALL_POSTS = [
@@ -88,32 +88,33 @@ const TRENDING_ISSUES = [
 ]
 
 export default function CommunityScreen() {
+  const { t, notify, language, locale } = useLanguage()
+  const styles = useThemedStyles(baseStyles)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedLangCode, setSelectedLangCode] = useState('all')
+  const [selectedLangCode, setSelectedLangCode] = useState(locale.slice(0, 2))
+  React.useEffect(() => setSelectedLangCode(locale.slice(0, 2)), [locale])
 
-  const filteredPosts = selectedLangCode === 'all' 
-    ? ALL_POSTS 
-    : ALL_POSTS.filter(post => post.lang === selectedLangCode)
+  const filteredPosts = ALL_POSTS.filter(post =>
+    (selectedLangCode === 'all' || post.lang === selectedLangCode) &&
+    [post.bodyText, post.cropTag, post.userName].join(' ').toLowerCase().includes(searchQuery.trim().toLowerCase())
+  )
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="#EFF6EE" barStyle="dark-content" />
       
       {/* Top Appbar & Search Infrastructure */}
       <View style={styles.searchHeaderContainer}>
         <View style={styles.brandRow}>
           <Text style={styles.brandText}>AgroAssist</Text>
           <View style={styles.weatherBadge}>
-            <Text style={styles.weatherText}>🌤 35°C Pune</Text>
+            <Text style={styles.weatherText}>{t('Community')}</Text>
           </View>
-          <TouchableOpacity style={styles.notifBtn}>
-            <Text style={styles.notifIcon}>🔔</Text>
-          </TouchableOpacity>
+          <View style={{ width: 40 }} />
         </View>
         <View style={styles.searchBarWrapper}>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
-            placeholder="Search discussions..."
+            placeholder={t("Search discussions...")}
             placeholderTextColor="#7A8B75"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -128,17 +129,15 @@ export default function CommunityScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sectionTitle}>Farmer Community 🌱</Text>
+        <Text style={styles.sectionTitle}>{t("Farmer Community 🌱")}</Text>
 
         {/* 1. Main Connect Banner Component */}
         <View style={styles.bannerCard}>
           <View style={styles.bannerLeft}>
-            <Text style={styles.bannerHeading}>Connect with Farmers Across India</Text>
-            <Text style={styles.bannerSubtitle}>
-              Share knowledge, ask experts, and grow together.
-            </Text>
+            <Text style={styles.bannerHeading}>{t("Connect with Farmers Across India")}</Text>
+            <Text style={styles.bannerSubtitle}>{t("Share knowledge, ask experts, and grow together.")}</Text>
             <TouchableOpacity style={styles.bannerBtn} activeOpacity={0.8}>
-              <Text style={styles.bannerBtnText}>Join Community</Text>
+              <Text style={styles.bannerBtnText}>{t("Join Community")}</Text>
             </TouchableOpacity>
           </View>
           <Image 
@@ -163,7 +162,7 @@ export default function CommunityScreen() {
                 style={[styles.langTag, isSelected && styles.langTagActive]}
               >
                 <Text style={[styles.langTagText, isSelected && styles.langTagActiveText]}>
-                  {lang.label}
+                  {t(lang.label)}
                 </Text>
               </TouchableOpacity>
             )
@@ -213,29 +212,29 @@ export default function CommunityScreen() {
                   <Text style={styles.actionBtnIcon}>👍 {post.likes}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.actionBtn}>
-                  <Text style={styles.actionBtnIcon}>💬 {post.replies} Replies</Text>
+                  <Text style={styles.actionBtnIcon}>💬 {post.replies} {t('Replies')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.expertBtn}>
-                  <Text style={styles.expertBtnText}>👨‍⚕️ Ask Experts</Text>
+                  <Text style={styles.expertBtnText}>{t("👨‍⚕️ Ask Experts")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ))
         ) : (
           <View style={styles.emptyFeedBox}>
-            <Text style={styles.emptyFeedText}>No discussions available at the moment.</Text>
+            <Text style={styles.emptyFeedText}>{t("No discussions available at the moment.")}</Text>
           </View>
         )}
 
         {/* 4. Trending Issues List Group Block */}
         <View style={styles.trendingContainer}>
-          <Text style={styles.trendingHeaderTitle}>📈 Trending Issues</Text>
+          <Text style={styles.trendingHeaderTitle}>{t("📈 Trending Issues")}</Text>
           {TRENDING_ISSUES.map((issue) => (
             <View key={issue.id} style={styles.trendingListItem}>
               <Image source={{ uri: issue.image }} style={styles.trendingItemThumbnail} />
               <View style={styles.trendingTextContainer}>
-                <Text numberOfLines={1} style={styles.trendingItemTitle}>{issue.title}</Text>
-                <Text style={styles.trendingItemSubtext}>{issue.discussing}</Text>
+                <Text numberOfLines={1} style={styles.trendingItemTitle}>{t(issue.title)}</Text>
+                <Text style={styles.trendingItemSubtext}>{t(issue.discussing)}</Text>
               </View>
             </View>
           ))}
@@ -244,13 +243,13 @@ export default function CommunityScreen() {
 
       {/* 5. Base Absolute Position Floating Add Trigger Component */}
       <TouchableOpacity style={styles.floatingAddBtn} activeOpacity={0.9}>
-        <Text style={styles.floatingAddBtnText}>+ Ask Community</Text>
+        <Text style={styles.floatingAddBtnText}>{t("+ Ask Community")}</Text>
       </TouchableOpacity>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#EFF6EE'
@@ -273,7 +272,7 @@ const styles = StyleSheet.create({
   searchHeaderContainer: {
     backgroundColor: '#fff',
     paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight + 8 : 12,
+    paddingTop: 12,
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: '#E8F5E9'

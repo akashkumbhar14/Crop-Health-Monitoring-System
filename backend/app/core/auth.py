@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timedelta
 from typing import Optional
+from bson import ObjectId
 from jose import JWTError, jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -62,10 +63,10 @@ async def get_current_farmer(
     farmer_id: str = payload.get("sub")
     token_type: str = payload.get("type")
 
-    if not farmer_id:
+    if not ObjectId.is_valid(farmer_id):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token payload missing farmer ID.",
+            detail="Token payload has an invalid farmer ID.",
         )
 
     if token_type != "access":
@@ -75,7 +76,6 @@ async def get_current_farmer(
         )
 
     # Fetch full farmer document from MongoDB
-    from bson import ObjectId
     farmer = await db.farmers.find_one({"_id": ObjectId(farmer_id)})
 
     if not farmer:

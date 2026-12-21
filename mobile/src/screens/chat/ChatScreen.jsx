@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, FlatList, TextInput,
@@ -13,23 +15,14 @@ const QUICK_QUESTIONS = [
   'Pest control tips?',
 ]
 
-const formatTime = (date) =>
-  date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-const formatDate = (date) => {
-  const today = new Date()
-  if (date.toDateString() === today.toDateString()) {
-    return `Today, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-  }
-  return date.toLocaleDateString()
-}
-
-export default function ChatScreen() {
+export default function ChatScreen({ navigation }) {
+  const { t, notify, language, locale } = useLanguage()
+  const styles = useThemedStyles(baseStyles)
   const [messages, setMessages] = useState([
     {
       id: '1',
       role: 'assistant',
-      text: "Hello! I'm your AgroAssist Advisor. The weather today is partly cloudy with a 20% chance of rain later this evening. How can I help you with your crops today?",
+      text: 'How can I help you with your crops today?',
       time: new Date(),
     }
   ])
@@ -52,7 +45,7 @@ export default function ChatScreen() {
     setMessages(prev => [...prev, userMsg])
     setLoading(true)
     try {
-      const res = await sendChatMessage(msgText, null, 'english', sessionId)
+      const res = await sendChatMessage(msgText, null, language, sessionId)
       if (res.session_id) setSessionId(res.session_id)
       const botText = res.message || res.summary || res.follow_up_question || 'I could not process that. Please try again.'
       setMessages(prev => [...prev, {
@@ -81,7 +74,7 @@ export default function ChatScreen() {
       <>
         {showDate && (
           <View style={styles.dateSeparator}>
-            <Text style={styles.dateText}>{formatDate(item.time)}</Text>
+            <Text style={styles.dateText}>{item.time.toDateString() === new Date().toDateString() ? t('Today') : item.time.toLocaleDateString(locale)}</Text>
           </View>
         )}
         <View style={[styles.msgRow, isUser && styles.msgRowUser]}>
@@ -92,10 +85,10 @@ export default function ChatScreen() {
           )}
           <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleBot]}>
             <Text style={[styles.bubbleText, isUser && styles.bubbleTextUser]}>
-              {item.text}
+              {isUser ? item.text : t(item.text)}
             </Text>
             <Text style={[styles.timeText, isUser && styles.timeTextUser]}>
-              {formatTime(item.time)}
+              {item.time.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </View>
         </View>
@@ -109,19 +102,17 @@ export default function ChatScreen() {
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel={t("Go back")} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>AgroAssist</Text>
           <View style={styles.onlineRow}>
             <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>Advisor Online</Text>
+            <Text style={styles.onlineText}>{t("Advisor Online")}</Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.notifBtn}>
-          <Text style={styles.notifIcon}>🔔</Text>
-        </TouchableOpacity>
+        <View style={{ width: 40 }} />
       </View>
 
       <KeyboardAvoidingView
@@ -145,7 +136,7 @@ export default function ChatScreen() {
                 </View>
                 <View style={styles.typingBubble}>
                   <ActivityIndicator size="small" color="#2E6B2E" />
-                  <Text style={styles.typingText}>AgroAssist is typing...</Text>
+                  <Text style={styles.typingText}>{t("AgroAssist is typing...")}</Text>
                 </View>
               </View>
             ) : null
@@ -155,7 +146,7 @@ export default function ChatScreen() {
         {/* Quick Questions */}
         <View style={styles.quickRow}>
           <FlatList
-            data={QUICK_QUESTIONS}
+            data={QUICK_QUESTIONS.map(t)}
             keyExtractor={(_, i) => i.toString()}
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -173,13 +164,13 @@ export default function ChatScreen() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Ask AgroAssist..."
+            placeholder={t("Ask AgroAssist...")}
             placeholderTextColor="#A5C8A5"
             style={styles.textInput}
             multiline
             maxLength={500}
           />
-          <TouchableOpacity style={styles.attachBtn}>
+          <TouchableOpacity onPress={() => navigation.navigate('Predict')} accessibilityLabel={t('Scan Crop')} style={styles.attachBtn}>
             <Text style={styles.attachIcon}>📎</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -195,7 +186,7 @@ export default function ChatScreen() {
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F5F5F0' },
   flex: { flex: 1 },
 

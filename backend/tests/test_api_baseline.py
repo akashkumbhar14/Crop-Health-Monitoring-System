@@ -20,8 +20,8 @@ class ApiBaselineTests(unittest.TestCase):
             patch("app.main.settings.SECRET_KEY", "test-only-key"),
             patch("app.main.connect_db", new_callable=AsyncMock) as connect_db,
             patch("app.main.close_db", new_callable=AsyncMock) as close_db,
-            patch("app.ai.ml.sugarcane_predictor.SugarcanePredictor.get_instance"),
-            patch("app.ai.rag.rag_pipeline.RagPipeline.get_instance"),
+            patch("app.main.settings.OTP_PROVIDER", "console"),
+            patch("app.main.settings.APP_ENV", "development"),
             patch(
                 "app.memory.conversation_memory.ConversationMemory.ensure_ttl_index",
                 new_callable=AsyncMock,
@@ -47,6 +47,7 @@ class ApiBaselineTests(unittest.TestCase):
             "/api/v1/auth/me/farm": {"put"},
             "/api/v1/predictions/analyze": {"post"},
             "/api/v1/chat/message": {"post"},
+            "/api/v1/orders": {"get", "post"},
             "/api/v1/chat/memory": {"get", "delete"},
         }
         paths = app.openapi()["paths"]

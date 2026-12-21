@@ -1,7 +1,10 @@
+import { LANGUAGES, useLanguage } from '../../context/LanguageContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useEffect } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, Switch, StatusBar, Platform, ActivityIndicator,
+  Alert, Switch, Platform, ActivityIndicator,
   RefreshControl, Modal, TextInput, KeyboardAvoidingView
 } from 'react-native'
 import { useAuth } from '../../context/AuthContext'
@@ -22,21 +25,16 @@ const authHeaders = async () => {
   }
 }
 
-const LANGUAGES = [
-  { label: 'English', value: 'english' },
-  { label: 'मराठी', value: 'marathi' },
-  { label: 'हिंदी', value: 'hindi' },
-]
-
 const CROPS = ['Sugarcane', 'Wheat', 'Rice', 'Tomato', 'Cotton', 'Soybean']
+const cropLabel = value => CROPS.find(crop => crop.toLowerCase() === value?.toLowerCase()) || value
 const SOIL_TYPES = ['Black Soil', 'Red Soil', 'Sandy Soil', 'Clay Soil', 'Loamy Soil']
 
-export default function ProfileScreen({ navigation }) {
+export default function ProfileScreen({ navigation, route }) {
+  const { t, notify, language, locale, changeLanguage, changing } = useLanguage()
+  const styles = useThemedStyles(baseStyles)
   const { farmer, logout, updateFarmer } = useAuth()
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [darkMode, setDarkMode] = useState(false)
+  const { dark: darkMode, setDarkMode } = useTheme()
   const [editModal, setEditModal] = useState(false)
   const [farmModal, setFarmModal] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -51,40 +49,39 @@ export default function ProfileScreen({ navigation }) {
   const [editSoilType, setEditSoilType] = useState('')
   const [editIrrigation, setEditIrrigation] = useState('')
 
-  const d = profile || farmer
+  const d = farmer
   const avatarLetter = (d?.name || 'F')[0].toUpperCase()
 
-  const fetchProfile = async () => {
-    try {
-      const data = await getMe()
-      if (data?.id) {
-        setProfile(data)
-        updateFarmer(data)
-        setEditName(data.name || '')
-        setEditLanguage(data.language || 'english')
-        setEditCropType(data.farm?.crop_type || '')
-        setEditAreaAcres(data.farm?.area_acres?.toString() || '')
-        setEditSoilType(data.farm?.soil_type || '')
-        setEditIrrigation(data.farm?.irrigation_type || '')
-      }
-    } catch (e) {
-      console.log('Profile fetch error:', e)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const openFarm = React.useCallback(() => {
+    setEditCropType(cropLabel(farmer?.farm?.crop_type) || '')
+    setEditAreaAcres(farmer?.farm?.area_acres?.toString() || '')
+    setEditSoilType(farmer?.farm?.soil_type || '')
+    setEditIrrigation(farmer?.farm?.irrigation_type || '')
+    setFarmModal(true)
+  }, [farmer?.farm])
 
-  useEffect(() => { fetchProfile() }, [])
+  useEffect(() => {
+    if (route.params?.editFarm) {
+      navigation.setParams({ editFarm: false })
+      openFarm()
+    }
+  }, [route.params?.editFarm, navigation, openFarm])
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await fetchProfile()
-    setRefreshing(false)
+    try {
+      const data = await getMe()
+      if (data?.id) updateFarmer(data)
+    } catch {
+      notify('Error', 'Network error. Please try again.')
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   const handleSaveProfile = async () => {
-    if (!editName.trim()) {
-      Alert.alert('Error', 'Name cannot be empty')
+    if (editName.trim().length < 2) {
+      notify('Error', 'Name cannot be empty')
       return
     }
     setSaving(true)
@@ -97,31 +94,36 @@ export default function ProfileScreen({ navigation }) {
       })
       const data = await res.json()
       if (data?.id) {
-        setProfile(data)
         updateFarmer(data)
         setEditModal(false)
-        Alert.alert('Success', 'Profile updated successfully!')
+        notify('Success', 'Profile updated successfully!', undefined, editLanguage)
       } else {
-        Alert.alert('Error', data.detail || 'Failed to update profile')
+        notify('Error', 'Failed to update profile')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please try again.')
+      notify('Error', 'Network error. Please try again.')
     } finally {
       setSaving(false)
     }
   }
 
   const handleSaveFarm = async () => {
+    const input = editAreaAcres.trim().replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
+    const area = input ? Number(input) : null
+    if (input && (!Number.isFinite(area) || area <= 0)) {
+      notify('Error', 'Enter a positive farm area.')
+      return
+    }
     setSaving(true)
     try {
       const headers = await authHeaders()
       const res = await fetch(`${API.UPDATE_FARM}`, {
-        method: 'PUT', // Fixed to PUT method matching API route configurations
+        method: 'PUT',
         headers,
         body: JSON.stringify({
           farm: {
             crop_type: editCropType,
-            area_acres: editAreaAcres ? parseFloat(editAreaAcres) : null,
+            area_acres: area,
             soil_type: editSoilType,
             irrigation_type: editIrrigation,
           },
@@ -129,51 +131,38 @@ export default function ProfileScreen({ navigation }) {
       })
       const data = await res.json()
       
-      if (data && (data.id || data.crop_type)) {
-        // Construct complete target context model object layout smoothly without truncating profile attributes
-        const updatedProfile = {
-          ...d,
-          farm: {
-            ...d?.farm,
-            crop_type: editCropType,
-            area_acres: editAreaAcres ? parseFloat(editAreaAcres) : null,
-            soil_type: editSoilType,
-            irrigation_type: editIrrigation,
-          }
-        }
-        
-        setProfile(updatedProfile)
-        updateFarmer(updatedProfile)
+      if (res.ok && data?.id && data.farm) {
+        updateFarmer({ farm: data.farm })
         setFarmModal(false)
-        Alert.alert('Success', 'Farm details updated!')
+        notify('Success', 'Farm details updated!')
       } else {
-        Alert.alert('Error', data.detail || 'Failed to update farm details')
+        notify('Error', 'Failed to update farm details')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please try again.')
+      notify('Error', 'Network error. Please try again.')
     } finally {
       setSaving(false)
     }
   }
 
   const handleLogout = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out?', [
+    notify('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log Out', style: 'destructive', onPress: logout },
     ])
   }
 
   const handleClearMemory = async () => {
-    Alert.alert('Clear Memory', 'This will clear all conversation history.', [
+    notify('Clear Memory', 'This will clear all conversation history.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Clear', style: 'destructive',
         onPress: async () => {
           try {
             await clearChatMemory()
-            Alert.alert('Done', 'Conversation memory cleared')
+            notify('Done', 'Conversation memory cleared')
           } catch (e) {
-            Alert.alert('Error', 'Failed to clear memory')
+            notify('Error', 'Failed to clear memory')
           }
         }
       },
@@ -186,31 +175,8 @@ export default function ProfileScreen({ navigation }) {
     return '🌐 English'
   }
 
-  if (loading) {
-    return (
-      <View style={styles.loadingRoot}>
-        <StatusBar backgroundColor="#1A3A1A" barStyle="light-content" />
-        <ActivityIndicator size="large" color="#2E6B2E" />
-        <Text style={styles.loadingText}>Loading profile...</Text>
-      </View>
-    )
-  }
-
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="#1A3A1A" barStyle="light-content" />
-
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>AgroAssist</Text>
-        <TouchableOpacity style={styles.notifBtn}>
-          <Text style={styles.notifIcon}>🔔</Text>
-        </TouchableOpacity>
-      </View>
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -229,58 +195,41 @@ export default function ProfileScreen({ navigation }) {
               </View>
             )}
           </View>
-          <Text style={styles.farmerName}>{d?.name || 'Farmer'}</Text>
+          <Text style={styles.farmerName}>{d?.name || t('Farmer')}</Text>
           <Text style={styles.farmerPhone}>{d?.phone || ''}</Text>
           <Text style={styles.farmerLocation}>
-            📍 {d?.farm?.crop_type ? `${d.farm.crop_type} Farmer` : 'Farmer'}, India
+            📍 {t(cropLabel(d?.farm?.crop_type) || 'Farmer')} · {t('India')}
           </Text>
           {d?.is_profile_complete && (
             <View style={styles.verifiedBadgePill}>
-              <Text style={styles.verifiedBadgeText}>✓ Farmer Verified</Text>
+              <Text style={styles.verifiedBadgeText}>{t("✓ Farmer Verified")}</Text>
             </View>
           )}
-          <TouchableOpacity style={styles.editProfileBtn} onPress={() => setEditModal(true)}>
-            <Text style={styles.editProfileBtnText}>✏️  Edit Profile</Text>
+          <TouchableOpacity style={styles.editProfileBtn} onPress={() => { setEditName(d?.name || ''); setEditLanguage(language); setEditModal(true) }}>
+            <Text style={styles.editProfileBtnText}>{t("✏️  Edit Profile")}</Text>
           </TouchableOpacity>
-        </View>
-
-        {/* Stats Row (Removed Duplicate Total Scans Column Block Element) */}
-        <View style={styles.statsRow}>
-          {[
-            { value: d?.total_scans || '0', label: 'Total\nScans' },
-            { value: d?.diseases_detected || '0', label: 'Diseases\nDetected' },
-            { value: '93%', label: 'AI\nAccuracy', color: '#76C442' },
-          ].map((stat, i) => (
-            <React.Fragment key={i}>
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, stat.color && { color: stat.color }]}>{stat.value}</Text>
-                <Text style={styles.statLabel}>{stat.label}</Text>
-              </View>
-              {i < 2 && <View style={styles.statDivider} />}
-            </React.Fragment>
-          ))}
         </View>
 
         {/* Farm Details */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Farm Details</Text>
-            <TouchableOpacity onPress={() => setFarmModal(true)} style={styles.editBtn}>
-              <Text style={styles.editBtnText}>✏️ Edit</Text>
+            <Text style={styles.sectionTitle}>{t("Farm Details")}</Text>
+            <TouchableOpacity onPress={openFarm} style={styles.editBtn}>
+              <Text style={styles.editBtnText}>{t("✏️ Edit")}</Text>
             </TouchableOpacity>
           </View>
           {[
-            { icon: '📐', label: 'Total Farm Size', value: d?.farm?.area_acres ? `${d.farm.area_acres} acres` : 'Not set' },
+            { icon: '📐', label: 'Total Farm Size', value: d?.farm?.area_acres ? `${d.farm.area_acres} ${t('acres')}` : 'Not set' },
             { icon: '💧', label: 'Irrigation Type', value: d?.farm?.irrigation_type || 'Not set' },
             { icon: '🌍', label: 'Soil Type', value: d?.farm?.soil_type || 'Not set' },
-            { icon: '🌱', label: 'Crop Type', value: d?.farm?.crop_type || 'Not set' },
+            { icon: '🌱', label: 'Crop Type', value: cropLabel(d?.farm?.crop_type) || 'Not set' },
           ].map((item, i) => (
             <View key={i} style={styles.farmRow}>
               <View style={styles.farmIconCircle}>
                 <Text style={styles.farmIcon}>{item.icon}</Text>
               </View>
-              <Text style={styles.farmLabel}>{item.label}</Text>
-              <Text style={styles.farmValue}>{item.value}</Text>
+              <Text style={styles.farmLabel}>{t(item.label)}</Text>
+              <Text style={styles.farmValue}>{t(item.value)}</Text>
             </View>
           ))}
         </View>
@@ -296,8 +245,8 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.quickLinkIconText}>{item.icon}</Text>
             </View>
             <View style={styles.quickLinkInfo}>
-              <Text style={[styles.quickLinkLabel, item.danger && { color: '#C62828' }]}>{item.label}</Text>
-              <Text style={styles.quickLinkDesc}>{item.desc}</Text>
+              <Text style={[styles.quickLinkLabel, item.danger && { color: '#C62828' }]}>{t(item.label)}</Text>
+              <Text style={styles.quickLinkDesc}>{t(item.desc)}</Text>
             </View>
             <Text style={styles.quickLinkArrow}>›</Text>
           </TouchableOpacity>
@@ -305,20 +254,31 @@ export default function ProfileScreen({ navigation }) {
 
         {/* Settings */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Settings</Text>
+          <Text style={styles.sectionTitle}>{t("Settings")}</Text>
           <View style={styles.settingRow}>
             <View style={styles.settingLeft}>
               <View style={styles.settingIconCircle}>
                 <Text style={styles.settingIcon}>🌐</Text>
               </View>
               <View>
-                <Text style={styles.settingLabel}>Language</Text>
-                <Text style={styles.settingDesc}>{getLanguageLabel(d?.language)}</Text>
+                <Text style={styles.settingLabel}>{t("Language")}</Text>
+                <Text style={styles.settingDesc}>{getLanguageLabel(language)}</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={() => setEditModal(true)} style={styles.changeBtn}>
-              <Text style={styles.changeBtnText}>Change</Text>
-            </TouchableOpacity>
+            {(saving || changing) && <ActivityIndicator />}
+          </View>
+          <View style={[styles.langBtnRow, { flexWrap: 'wrap', paddingVertical: 12 }]}>
+            {LANGUAGES.map(option => (
+              <TouchableOpacity key={option.value}
+                accessibilityRole="button" accessibilityState={{ selected: language === option.value }}
+                disabled={changing || saving}
+                onPress={() => changeLanguage(option.value).catch(() => notify('Error', 'Failed to update profile'))}
+                style={[styles.langOptionBtn, language === option.value && styles.langOptionBtnActive]}>
+                <Text style={[styles.langOptionText, language === option.value && styles.langOptionTextActive]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
           <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
             <View style={styles.settingLeft}>
@@ -326,8 +286,8 @@ export default function ProfileScreen({ navigation }) {
                 <Text style={styles.settingIcon}>🌙</Text>
               </View>
               <View>
-                <Text style={styles.settingLabel}>Dark Mode</Text>
-                <Text style={styles.settingDesc}>Coming soon</Text>
+                <Text style={styles.settingLabel}>{t("Dark Mode")}</Text>
+                <Text style={styles.settingDesc}>{t("Use dark appearance")}</Text>
               </View>
             </View>
             <Switch
@@ -341,19 +301,19 @@ export default function ProfileScreen({ navigation }) {
 
         {/* App Info */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>App Info</Text>
+          <Text style={styles.sectionTitle}>{t("App Info")}</Text>
           {[
             { icon: '📱', label: 'Version', value: '1.0.0' },
             { icon: '🤖', label: 'AI Model', value: 'DenseNet201' },
             { icon: '📞', label: 'Phone', value: d?.phone || 'N/A' },
-            { icon: '📅', label: 'Member Since', value: d?.created_at ? new Date(d.created_at).toLocaleDateString('en-IN', { year: 'numeric', month: 'short' }) : 'N/A' },
+            { icon: '📅', label: 'Member Since', value: d?.created_at ? new Date(d.created_at).toLocaleDateString(locale, { year: 'numeric', month: 'short' }) : 'N/A' },
           ].map((item, i) => (
             <View key={i} style={styles.farmRow}>
               <View style={styles.farmIconCircle}>
                 <Text style={styles.farmIcon}>{item.icon}</Text>
               </View>
-              <Text style={styles.farmLabel}>{item.label}</Text>
-              <Text style={styles.farmValue}>{item.value}</Text>
+              <Text style={styles.farmLabel}>{t(item.label)}</Text>
+              <Text style={styles.farmValue}>{t(item.value)}</Text>
             </View>
           ))}
         </View>
@@ -361,10 +321,10 @@ export default function ProfileScreen({ navigation }) {
         {/* Logout */}
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
           <Text style={styles.logoutIcon}>🚪</Text>
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{t("Log Out")}</Text>
         </TouchableOpacity>
 
-        <Text style={styles.footer}>AgroAssist v1.0.0 • Made for Indian Farmers 🇮🇳</Text>
+        <Text style={styles.footer}>{t("AgroAssist v1.0.0 • Made for Indian Farmers 🇮🇳")}</Text>
       </ScrollView>
 
       {/* Edit Profile Modal */}
@@ -372,22 +332,22 @@ export default function ProfileScreen({ navigation }) {
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Profile</Text>
+              <Text style={styles.modalTitle}>{t("Edit Profile")}</Text>
               <TouchableOpacity onPress={() => setEditModal(false)}>
                 <Text style={styles.modalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.fieldLabel}>Full Name</Text>
+            <Text style={styles.fieldLabel}>{t("Full Name")}</Text>
             <TextInput
               value={editName}
               onChangeText={setEditName}
-              placeholder="Enter your name"
+              placeholder={t("Enter your name")}
               style={styles.fieldInput}
               autoCapitalize="words"
             />
 
-            <Text style={styles.fieldLabel}>Language</Text>
+            <Text style={styles.fieldLabel}>{t("Language")}</Text>
             <View style={styles.langBtnRow}>
               {LANGUAGES.map(lang => (
                 <TouchableOpacity
@@ -409,7 +369,7 @@ export default function ProfileScreen({ navigation }) {
             >
               {saving
                 ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.saveBtnText}>Save Changes</Text>
+                : <Text style={styles.saveBtnText}>{t("Save Changes")}</Text>
               }
             </TouchableOpacity>
           </View>
@@ -417,57 +377,57 @@ export default function ProfileScreen({ navigation }) {
       </Modal>
 
       {/* Edit Farm Modal */}
-      <Modal visible={farmModal} transparent animationType="slide">
+      <Modal visible={farmModal} onRequestClose={() => setFarmModal(false)} transparent animationType="slide">
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.modalScrollContent}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Edit Farm Details</Text>
+                <Text style={styles.modalTitle}>{t("Edit Farm Details")}</Text>
                 <TouchableOpacity onPress={() => setFarmModal(false)}>
                   <Text style={styles.modalClose}>✕</Text>
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.fieldLabel}>Crop Type</Text>
+              <Text style={styles.fieldLabel}>{t("Crop Type")}</Text>
               <View style={styles.chipRow}>
                 {CROPS.map(crop => (
                   <TouchableOpacity
-                    key={crop}
+                    key={t(crop)}
                     onPress={() => setEditCropType(crop)}
                     style={[styles.chip, editCropType === crop && styles.chipActive]}
                   >
-                    <Text style={[styles.chipText, editCropType === crop && styles.chipTextActive]}>{crop}</Text>
+                    <Text style={[styles.chipText, editCropType === crop && styles.chipTextActive]}>{t(crop)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.fieldLabel}>Farm Area (acres)</Text>
+              <Text style={styles.fieldLabel}>{t("Farm Area (acres)")}</Text>
               <TextInput
                 value={editAreaAcres}
                 onChangeText={setEditAreaAcres}
-                placeholder="e.g. 5.5"
+                placeholder={t("e.g. 5.5")}
                 style={styles.fieldInput}
                 keyboardType="numeric"
               />
 
-              <Text style={styles.fieldLabel}>Soil Type</Text>
+              <Text style={styles.fieldLabel}>{t("Soil Type")}</Text>
               <View style={styles.chipRow}>
                 {SOIL_TYPES.map(soil => (
                   <TouchableOpacity
-                    key={soil}
+                    key={t(soil)}
                     onPress={() => setEditSoilType(soil)}
                     style={[styles.chip, editSoilType === soil && styles.chipActive]}
                   >
-                    <Text style={[styles.chipText, editSoilType === soil && styles.chipTextActive]}>{soil}</Text>
+                    <Text style={[styles.chipText, editSoilType === soil && styles.chipTextActive]}>{t(soil)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.fieldLabel}>Irrigation Type</Text>
+              <Text style={styles.fieldLabel}>{t("Irrigation Type")}</Text>
               <TextInput
                 value={editIrrigation}
                 onChangeText={setEditIrrigation}
-                placeholder="e.g. Drip, Flood, Sprinkler"
+                placeholder={t("e.g. Drip, Flood, Sprinkler")}
                 style={styles.fieldInput}
                 autoCapitalize="words"
               />
@@ -479,7 +439,7 @@ export default function ProfileScreen({ navigation }) {
               >
                 {saving
                   ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={styles.saveBtnText}>Save Farm Details</Text>
+                  : <Text style={styles.saveBtnText}>{t("Save Farm Details")}</Text>
                 }
               </TouchableOpacity>
             </View>
@@ -490,17 +450,9 @@ export default function ProfileScreen({ navigation }) {
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#EFF6EE' },
-  loadingRoot: { flex: 1, backgroundColor: '#EFF6EE', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { fontSize: 14, color: '#4A6741' },
-  header: {
-    backgroundColor: '#1A3A1A', paddingHorizontal: 18, paddingBottom: 14,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  backBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  backIcon: { fontSize: 20, color: '#fff', fontWeight: '600' },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: '#fff' },
+
   notifBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   notifIcon: { fontSize: 18 },
   scroll: { flex: 1 },

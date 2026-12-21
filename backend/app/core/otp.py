@@ -1,98 +1,153 @@
-import random
-import string
+import asyncio
+import hmac
 import logging
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from bson import ObjectId
+from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
+
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+OTP_TTL_SECONDS = 600
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_SECONDS = 30
 
 
-def generate_otp(length: int = 6) -> str:
-    """Generates a numeric OTP of given length."""
-    return "".join(random.choices(string.digits, k=length))
+class ResendTooSoon(Exception):
+    pass
 
 
-async def send_otp_sms(phone: str, otp: str) -> bool:
-    """
-    Sends OTP via Twilio SMS.
-    Returns True on success, False on failure.
-    Falls back to console log in development mode.
-    """
-    if settings.APP_ENV == "development":
-        logger.info(f"DEV OTP for {phone}: {otp}")
-        return True
+class DeliveryUnavailable(Exception):
+    pass
 
-    if not all((settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN, settings.TWILIO_PHONE_NUMBER)):
-        logger.error("Twilio SMS is not configured")
-        return False
 
+def validate_provider():
+    if settings.OTP_PROVIDER == "console":
+        if settings.APP_ENV != "development":
+            raise RuntimeError("Console OTP is only available in development.")
+        return
+    extra = "TWILIO_VERIFY_SERVICE_SID" if settings.OTP_PROVIDER == "twilio_verify" else "TWILIO_PHONE_NUMBER"
+    missing = [name for name in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", extra)
+               if not getattr(settings, name).strip()]
+    if missing:
+        raise RuntimeError("Missing OTP configuration: " + ", ".join(missing))
+
+
+def _client():
+    from twilio.rest import Client
+    from twilio.http.http_client import TwilioHttpClient
+    return Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN,
+                  http_client=TwilioHttpClient(timeout=12))
+
+
+def _verify_service():
+    return _client().verify.v2.services(settings.TWILIO_VERIFY_SERVICE_SID)
+
+
+def _digest(phone, challenge, otp):
+    message = f"otp:{phone}:{challenge}:{otp}".encode()
+    return hmac.digest(settings.SECRET_KEY.encode(), message, "sha256").hex()
+
+
+async def store_otp(db, phone, otp, *, throttle=False):
+    """Reserve one issuance per phone. The unique phone index serializes resends."""
+    now = datetime.now(timezone.utc)
+    challenge = ObjectId()
+    query = {"phone": phone}
+    if throttle:
+        query["created_at"] = {"$lte": now - timedelta(seconds=OTP_RESEND_SECONDS)}
+    record = {
+        "phone": phone, "challenge_id": challenge, "provider": settings.OTP_PROVIDER,
+        "created_at": now, "attempts": 0, "verified": False, "ready": not throttle,
+        "digest": _digest(phone, challenge, otp) if otp else None,
+        "verification_sid": None,
+    }
     try:
-        from twilio.rest import Client
-        client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
-        message = client.messages.create(
-            body=f"Your AgroAssist OTP is: {otp}. Valid for 10 minutes. Do not share.",
-            from_=settings.TWILIO_PHONE_NUMBER,
-            to=phone,
-        )
-        logger.info(f"OTP SMS sent to {phone} SID: {message.sid}")
-        return True
-    except Exception as e:
-        logger.error(f"Failed to send OTP to {phone}: {e}")
-        return False
+        await db.otp_store.update_one(query, {"$set": record, "$unset": {"otp": ""}}, upsert=True)
+    except DuplicateKeyError as exc:
+        raise ResendTooSoon from exc
+    return challenge
 
 
-async def store_otp(db, phone: str, otp: str):
-    """
-    Stores OTP in MongoDB otp_store collection.
-    MongoDB TTL index auto-deletes after 10 minutes.
-    Upserts — replaces old OTP if farmer requests again.
-    """
-    await db.otp_store.update_one(
-        {"phone": phone},
-        {
-            "$set": {
-                "phone": phone,
-                "otp": otp,
-                "verified": False,
-                "created_at": datetime.utcnow(),
-                "attempts": 0,
-            }
-        },
-        upsert=True,
+async def request_otp(db, phone):
+    validate_provider()
+    provider = settings.OTP_PROVIDER
+    otp = None if provider == "twilio_verify" else f"{secrets.randbelow(1000000):06d}"
+    challenge = await store_otp(db, phone, otp, throttle=True)
+    issuance = {"phone": phone, "challenge_id": challenge}
+    sid = None
+    try:
+        if provider == "console":
+            logger.warning("Local OTP for number ending %s: %s", phone[-4:], otp)
+        elif provider == "twilio_verify":
+            verification = await asyncio.to_thread(
+                _verify_service().verifications.create, to=phone, channel="sms"
+            )
+            if verification.status != "pending" or not verification.sid:
+                raise DeliveryUnavailable
+            sid = verification.sid
+        else:
+            message = await asyncio.to_thread(
+                _client().messages.create, to=phone, from_=settings.TWILIO_PHONE_NUMBER,
+                body=f"Your AgroAssist OTP is {otp}. Valid for 10 minutes. Do not share."
+            )
+            if message.status in {"failed", "undelivered", "canceled"}:
+                raise DeliveryUnavailable
+    except Exception as exc:
+        # Never log provider response bodies, phone numbers or credentials.
+        logger.error("OTP delivery unavailable (provider code %s)", getattr(exc, "code", None))
+        raise DeliveryUnavailable from None
+
+    result = await db.otp_store.update_one(
+        issuance, {"$set": {"ready": True, "verification_sid": sid}}
     )
+    if not result.matched_count:
+        raise DeliveryUnavailable
 
 
 async def verify_otp(db, phone: str, otp: str) -> dict:
-    """
-    Verifies OTP from database.
-    Returns dict with success bool and reason string.
-    Limits to 5 attempts to prevent brute force.
-    """
-    record = await db.otp_store.find_one({"phone": phone})
-
+    active = {
+        "phone": phone, "provider": settings.OTP_PROVIDER, "ready": True,
+        "verified": False, "attempts": {"$lt": OTP_MAX_ATTEMPTS},
+        "created_at": {"$gt": datetime.now(timezone.utc) - timedelta(seconds=OTP_TTL_SECONDS)},
+    }
+    invalid = {"success": False, "reason": "OTP expired, already used, or out of attempts. Request a new one."}
+    record = await db.otp_store.find_one(active, {"challenge_id": 1})
     if not record:
-        return {"success": False, "reason": "OTP not found or expired. Request a new one."}
-
-    if record.get("verified"):
-        return {"success": False, "reason": "OTP already used. Request a new one."}
-
-    if record.get("attempts", 0) >= 5:
-        return {"success": False, "reason": "Too many attempts. Request a new OTP."}
-
-    # Increment attempt counter
-    await db.otp_store.update_one(
-        {"phone": phone},
-        {"$inc": {"attempts": 1}}
+        return invalid
+    active["challenge_id"] = record["challenge_id"]
+    attempt = await db.otp_store.find_one_and_update(
+        active, {"$inc": {"attempts": 1}}, return_document=ReturnDocument.AFTER
     )
-
-    if record["otp"] != otp:
-        remaining = 4 - record.get("attempts", 0)
+    if not attempt:
+        return invalid
+    if settings.OTP_PROVIDER == "twilio_verify":
+        try:
+            check = await asyncio.to_thread(
+                _verify_service().verification_checks.create,
+                verification_sid=attempt["verification_sid"], code=otp,
+            )
+            correct = check.status == "approved"
+        except Exception as exc:
+            if getattr(exc, "status", None) == 404:
+                return invalid
+            logger.error("OTP check unavailable (provider code %s)", getattr(exc, "code", None))
+            raise DeliveryUnavailable from None
+    else:
+        correct = hmac.compare_digest(attempt["digest"], _digest(phone, attempt["challenge_id"], otp))
+    if not correct:
+        remaining = OTP_MAX_ATTEMPTS - attempt["attempts"]
         return {"success": False, "reason": f"Incorrect OTP. {remaining} attempts left."}
 
-    # Mark as verified — prevent reuse
-    await db.otp_store.update_one(
-        {"phone": phone},
-        {"$set": {"verified": True}}
+    # Only one caller may consume this exact issuance, even after a slow remote check.
+    del active["attempts"]
+    active["created_at"]["$gt"] = datetime.now(timezone.utc) - timedelta(seconds=OTP_TTL_SECONDS)
+    consumed = await db.otp_store.find_one_and_update(
+        active, {"$set": {"verified": True}, "$unset": {"digest": "", "verification_sid": ""}}
     )
-
+    if not consumed:
+        return invalid
     return {"success": True, "reason": "OTP verified successfully."}

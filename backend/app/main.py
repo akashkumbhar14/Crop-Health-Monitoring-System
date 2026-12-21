@@ -10,6 +10,7 @@ from app.db.mongodb import connect_db, close_db
 from app.api.v1.routes.auth_routes import router as auth_router
 from app.api.v1.routes.predications import router as prediction_router
 from app.api.v1.routes.chat import router as chat_router
+from app.api.v1.routes.orders import router as orders_router
 
 logger = logging.getLogger(__name__)
 
@@ -20,26 +21,12 @@ async def lifespan(app: FastAPI):
 
     if not settings.SECRET_KEY.strip():
         raise RuntimeError("Set SECRET_KEY in backend/.env before starting the API.")
+    from app.core.otp import validate_provider
+    validate_provider()
 
     # Connect MongoDB
     await connect_db()
     logger.info("MongoDB connected")
-
-    # Preload ML model so first request isn't slow
-    try:
-        from app.ai.ml.sugarcane_predictor import SugarcanePredictor
-        SugarcanePredictor.get_instance()
-        logger.info("ML model loaded")
-    except Exception as e:
-        logger.warning(f"ML model load failed: {e}")
-
-    # Preload RAG Chroma vector store
-    try:
-        from app.ai.rag.rag_pipeline import RagPipeline
-        RagPipeline.get_instance()
-        logger.info("RAG pipeline loaded")
-    except Exception as e:
-        logger.warning(f"RAG pipeline load failed: {e}")
 
     # Setup MongoDB TTL index for conversation memory
     try:
@@ -49,11 +36,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Memory TTL index setup failed: {e}")
 
-    yield
-
-    # Shutdown
-    await close_db()
-    logger.info("MongoDB connection closed")
+    try:
+        yield
+    finally:
+        await close_db()
+        logger.info("MongoDB connection closed")
 
 
 # Hide docs in production
@@ -93,6 +80,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(prediction_router, prefix="/api/v1", tags=["Prediction"])
 app.include_router(chat_router, prefix="/api/v1", tags=["Chat"])
+app.include_router(orders_router, prefix="/api/v1", tags=["Orders"])
 
 
 @app.get("/", tags=["System"])

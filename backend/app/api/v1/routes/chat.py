@@ -3,7 +3,6 @@ import logging
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from app.core.auth import get_current_farmer
-from app.ai.graph.crop_pipeline import crop_pipeline
 from app.memory.conversation_memory import ConversationMemory
 
 logger = logging.getLogger(__name__)
@@ -86,6 +85,7 @@ async def chat_message(
     }
 
     try:
+        from app.ai.graph.crop_pipeline import crop_pipeline
         result = await crop_pipeline.ainvoke(initial_state)
     except Exception as e:
         logger.error(f"Chat pipeline error: {e}", exc_info=True)

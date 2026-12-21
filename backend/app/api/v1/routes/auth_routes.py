@@ -1,21 +1,19 @@
-import logging
 from fastapi import APIRouter, Depends, HTTPException, status
+from pymongo.errors import DuplicateKeyError
+
 from app.db.mongodb import get_db
 from app.schemas.farmer_schema import (
     SendOTPRequest, VerifyOTPRequest, CompleteProfileRequest,
-    RefreshTokenRequest, UpdateFarmRequest,
+    RefreshTokenRequest, UpdateFarmRequest, UpdateProfileRequest,
     OTPSentResponse, TokenResponse, FarmerProfileResponse,
 )
 from app.services.farmer_service import FarmerService
-from app.core.otp import generate_otp, send_otp_sms, store_otp, verify_otp
+from app.core.otp import DeliveryUnavailable, ResendTooSoon, request_otp, verify_otp
+from app.config import settings
 from app.core.auth import (
     create_access_token, create_refresh_token,
     decode_token, get_current_farmer,
 )
-from app.config import settings
-
-logger = logging.getLogger(__name__)
-
 router = APIRouter()
 
 
@@ -25,23 +23,19 @@ router = APIRouter()
     summary="Send OTP to farmer's phone number",
 )
 async def send_otp(request: SendOTPRequest, db=Depends(get_db)):
-    otp = generate_otp()
-    await store_otp(db, request.phone, otp)
-
-    sms_sent = await send_otp_sms(request.phone, otp)
-
-    if not sms_sent:
+    try:
+        await request_otp(db, request.phone)
+    except ResendTooSoon:
+        raise HTTPException(status_code=429, detail="Please wait 30 seconds before requesting another OTP.")
+    except DeliveryUnavailable:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Failed to send OTP. Please try again.",
         )
 
-    # Log OTP in development — never expose in response
-    if settings.APP_ENV == "development":
-        logger.debug(f"DEV OTP for {request.phone}: {otp}")
-
     return OTPSentResponse(
-        message=f"OTP sent to {request.phone}",
+        message="OTP created" if settings.OTP_PROVIDER == "console" else "OTP requested",
+        delivery=settings.OTP_PROVIDER,
         phone=request.phone,
     )
 
@@ -52,7 +46,10 @@ async def send_otp(request: SendOTPRequest, db=Depends(get_db)):
     summary="Verify OTP and receive JWT tokens",
 )
 async def verify_otp_route(request: VerifyOTPRequest, db=Depends(get_db)):
-    result = await verify_otp(db, request.phone, request.otp)
+    try:
+        result = await verify_otp(db, request.phone, request.otp)
+    except DeliveryUnavailable:
+        raise HTTPException(status_code=503, detail="OTP verification unavailable. Please try again.")
     if not result["success"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -64,8 +61,16 @@ async def verify_otp_route(request: VerifyOTPRequest, db=Depends(get_db)):
     is_new = False
 
     if not farmer:
-        farmer = await service.create_farmer(request.phone)
-        is_new = True
+        try:
+            farmer = await service.create_farmer(request.phone)
+            is_new = True
+        except DuplicateKeyError:
+            farmer = await service.get_by_phone(request.phone)
+            if farmer is None:
+                raise
+
+    if not farmer.get("is_active", True):
+        raise HTTPException(status_code=403, detail="Farmer account is deactivated.")
 
     token_data = {"sub": farmer["id"]}
     access_token = create_access_token(token_data)
@@ -89,10 +94,9 @@ async def complete_profile(
     farmer=Depends(get_current_farmer),
     db=Depends(get_db),
 ):
-    service = FarmerService(db)
     if request.phone != farmer["phone"]:
         raise HTTPException(status_code=403, detail="Profile phone does not match your account.")
-    updated = await service.complete_profile(farmer["phone"], request)
+    updated = await FarmerService(db).complete_profile(str(farmer["_id"]), request)
 
     return FarmerProfileResponse(
         id=updated["id"],
@@ -190,23 +194,11 @@ async def update_farm(
         is_profile_complete=updated.get("is_profile_complete", False),
     )
 
-@router.put("/me")
+@router.put("/me", response_model=FarmerProfileResponse)
 async def update_profile(
-    request: UpdateFarmRequest,
+    request: UpdateProfileRequest,
     db=Depends(get_db),
     farmer=Depends(get_current_farmer),
 ):
-    """Update farmer profile (name, language)."""
-    body = request.model_dump(exclude_none=True)
-    update_data = {}
-    if "name" in body and body["name"].strip():
-        update_data["name"] = body["name"].strip()
-    if "language" in body and body["language"] in ["english", "marathi", "hindi"]:
-        update_data["language"] = body["language"]
-    if not update_data:
-        raise HTTPException(status_code=400, detail="No valid fields to update")
-    await db.farmers.update_one(
-        {"_id": farmer["_id"]},
-        {"$set": update_data}
-    )
-    return await FarmerService(db).get_by_id(str(farmer["_id"]))
+    """Update the authenticated farmer's name and language."""
+    return await FarmerService(db).update_profile(str(farmer["_id"]), request)

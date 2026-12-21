@@ -1,3 +1,7 @@
+import { useScan } from '../../context/ScanContext'
+import { useLanguage } from '../../context/LanguageContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, Image,
@@ -5,7 +9,7 @@ import {
   TextInput, ActivityIndicator
 } from 'react-native'
 import { predictDisease } from '../../services/api'
-import { launchImageLibrary, launchCamera } from 'react-native-image-picker'
+import { launchImageLibrary, launchCamera } from '../../services/imagePicker'
 
 const PLANTS = [
   { label: 'Sugarcane', value: 'sugarcane', icon: '🌿' },
@@ -20,9 +24,15 @@ const LANGUAGES = [
 ]
 
 export default function PredictScreen({ navigation }) {
+  const { setLatest } = useScan()
+  const { language: preferred } = useLanguage()
+  const [language, setLanguage] = useState(preferred)
+  const { t, notify } = useLanguage(language)
+  const styles = useThemedStyles(baseStyles)
+  const { dark } = useTheme()
   const [image, setImage] = useState(null)
   const [plant, setPlant] = useState('sugarcane')
-  const [language, setLanguage] = useState('english')
+
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -42,19 +52,21 @@ export default function PredictScreen({ navigation }) {
 
   const handleAnalyze = async () => {
     if (!image) {
-      Alert.alert('No Image', 'Please select or take a photo of your crop')
+      notify('No Image', 'Please select or take a photo of your crop')
       return
     }
     setLoading(true)
     try {
-      const res = await predictDisease(image.uri, plant, query || 'Analyze this crop image', language)
-      if (res.success !== false) {
-        navigation.navigate('Result', { result: res, imageUri: image.uri })
+      const res = await predictDisease(image.uri, plant, query || 'Analyze this crop image', language, image.file)
+      if (res.success === true) {
+        const report = { result: res, imageUri: image.uri, language }
+        if (res.disease?.name) setLatest({ report, at: Date.now() })
+        navigation.navigate('Result', report)
       } else {
-        Alert.alert('Analysis Failed', res.message || 'Please try again with a clearer image')
+        notify('Analysis Failed', res.message || 'Please try again with a clearer image')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please check your connection.')
+      notify('Error', 'Network error. Please check your connection.')
     } finally {
       setLoading(false)
     }
@@ -62,15 +74,13 @@ export default function PredictScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="#EFF6EE" barStyle="dark-content" />
+      <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>AgroAssist</Text>
-        <TouchableOpacity style={styles.notifBtn}>
-          <Text style={styles.notifIcon}>🔔</Text>
-        </TouchableOpacity>
+        <View style={{ width: 40 }} />
       </View>
 
       <ScrollView
@@ -82,7 +92,7 @@ export default function PredictScreen({ navigation }) {
         {/* Title + Language */}
         <View style={styles.titleRow}>
           <View style={styles.titleLeft}>
-            <Text style={styles.pageTitle}>Crop Disease{'\n'}Detection</Text>
+            <Text style={styles.pageTitle}>{t('Crop disease detection')}</Text>
           </View>
           <View style={styles.langRow}>
             {LANGUAGES.map((l, i) => (
@@ -108,9 +118,9 @@ export default function PredictScreen({ navigation }) {
               <View style={styles.uploadIconCircle}>
                 <Text style={styles.uploadIconEmoji}>🌿</Text>
               </View>
-              <Text style={styles.uploadTitle}>Upload Leaf Photo</Text>
+              <Text style={styles.uploadTitle}>{t("Upload Leaf Photo")}</Text>
               <Text style={styles.uploadSubtitle}>
-                For accurate AI analysis, ensure good{'\n'}lighting and clearly focus on the affected area.
+                {t('Use good lighting and focus on the affected area.')}
               </Text>
             </View>
           )}
@@ -120,22 +130,22 @@ export default function PredictScreen({ navigation }) {
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.cameraBtn} onPress={takePhoto}>
             <Text style={styles.cameraBtnIcon}>📷</Text>
-            <Text style={styles.cameraBtnText}>Camera</Text>
+            <Text style={styles.cameraBtnText}>{t("Camera")}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.galleryBtn} onPress={pickFromGallery}>
             <Text style={styles.galleryBtnIcon}>🖼</Text>
-            <Text style={styles.galleryBtnText}>Gallery</Text>
+            <Text style={styles.galleryBtnText}>{t("Gallery")}</Text>
           </TouchableOpacity>
           {image && (
             <TouchableOpacity style={styles.clearBtn} onPress={() => setImage(null)}>
               <Text style={styles.galleryBtnIcon}>🗑</Text>
-              <Text style={styles.galleryBtnText}>Clear</Text>
+              <Text style={styles.galleryBtnText}>{t("Clear")}</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {/* Crop Type */}
-        <Text style={styles.sectionLabel}>Identify Crop Type</Text>
+        <Text style={styles.sectionLabel}>{t("Identify Crop Type")}</Text>
         <View style={styles.cropRow}>
           {PLANTS.map((p, i) => (
             <TouchableOpacity
@@ -150,19 +160,19 @@ export default function PredictScreen({ navigation }) {
             >
               <Text style={styles.cropBtnIcon}>{p.icon}</Text>
               <Text style={[styles.cropBtnText, plant === p.value && styles.cropBtnTextActive]}>
-                {p.label}
+                {t(p.label)}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {/* Symptoms */}
-        <Text style={styles.sectionLabel}>Describe crop symptoms... (Optional)</Text>
+        <Text style={styles.sectionLabel}>{t("Describe crop symptoms... (Optional)")}</Text>
         <View style={styles.textAreaWrap}>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="e.g., Yellowing edges on lower leaves, small brown spots spreading quickly."
+            placeholder={t("e.g., Yellowing edges on lower leaves, small brown spots spreading quickly.")}
             placeholderTextColor="#A5C8A5"
             multiline
             numberOfLines={4}
@@ -183,7 +193,7 @@ export default function PredictScreen({ navigation }) {
           ) : (
             <>
               <Text style={styles.analyzeBtnIcon}>🔬</Text>
-              <Text style={styles.analyzeBtnText}>Analyze Crop</Text>
+              <Text style={styles.analyzeBtnText}>{t("Analyze Crop")}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -193,7 +203,7 @@ export default function PredictScreen({ navigation }) {
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#EFF6EE',

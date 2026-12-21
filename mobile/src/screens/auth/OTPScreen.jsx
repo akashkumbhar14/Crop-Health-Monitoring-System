@@ -1,73 +1,82 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
-  Alert, StatusBar, Platform, ActivityIndicator
+  ScrollView, StatusBar, Platform, ActivityIndicator
 } from 'react-native'
 import { verifyOTP, sendOTP } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 
 export default function OTPScreen({ navigation, route }) {
+  const { t, notify, language, locale } = useLanguage()
+  const styles = useThemedStyles(baseStyles)
+  const { dark } = useTheme()
   const { phone } = route.params
+  const [delivery, setDelivery] = useState(route.params.delivery)
+  const [resending, setResending] = useState(false)
   const { login } = useAuth()
-  const [otp, setOtp] = useState(['', '', '', '', '', ''])
+  const [otp, setOtp] = useState('')
   const [loading, setLoading] = useState(false)
   const [timer, setTimer] = useState(30)
-  const inputs = useRef([])
+  const input = useRef(null)
 
   useEffect(() => {
-    setTimeout(() => inputs.current[0]?.focus(), 300)
+    const focus = setTimeout(() => input.current?.focus(), 300)
     const interval = setInterval(() => {
       setTimer(prev => prev > 0 ? prev - 1 : 0)
     }, 1000)
-    return () => clearInterval(interval)
+    return () => { clearTimeout(focus); clearInterval(interval) }
   }, [])
 
-  const handleChange = (text, index) => {
-    const newOtp = [...otp]
-    newOtp[index] = text
-    setOtp(newOtp)
-    if (text && index < 5) inputs.current[index + 1]?.focus()
-    if (!text && index > 0) inputs.current[index - 1]?.focus()
-  }
-
   const handleVerify = async () => {
-    const otpStr = otp.join('')
+    if (loading || resending) return
+    const otpStr = otp
     if (otpStr.length < 6) {
-      Alert.alert('Error', 'Please enter the complete 6-digit OTP')
+      notify('Error', 'Please enter the complete 6-digit OTP')
       return
     }
     setLoading(true)
     try {
       const res = await verifyOTP(phone, otpStr)
       if (res.access_token) {
-        await login(res.access_token, res.refresh_token, { id: res.farmer_id })
-        if (res.is_new_farmer) {
-          navigation.replace('CompleteProfile', { phone })
-        } else {
-          navigation.replace('Main')
-        }
+        await login(res.access_token, res.refresh_token)
+        // The auth navigator switches stacks when the profile loads.
       } else {
-        Alert.alert('Error', res.detail || 'Invalid OTP')
+        notify('Error', res.status === 503 ? 'Verification unavailable. Try again.' : 'Invalid OTP')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please try again.')
+      notify('Error', 'Network error. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
   const handleResend = async () => {
-    if (timer > 0) return
-    await sendOTP(phone)
-    setTimer(30)
-    setOtp(['', '', '', '', '', ''])
-    inputs.current[0]?.focus()
+    if (timer > 0 || resending || loading) return
+    setResending(true)
+    try {
+      const res = await sendOTP(phone)
+      if (!res.message) {
+        notify('Error', res.status === 429 ? 'Wait 30 seconds before requesting another code.' : 'Failed to send OTP')
+        return
+      }
+      setDelivery(res.delivery)
+      setTimer(30)
+      setOtp('')
+      input.current?.focus()
+    } catch {
+      notify('Error', 'Network error. Please try again.')
+    } finally {
+      setResending(false)
+    }
   }
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="#EFF6EE" barStyle="dark-content" />
-      <View style={[styles.inner, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
+      <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.inner, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
 
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
@@ -77,69 +86,66 @@ export default function OTPScreen({ navigation, route }) {
           <View style={styles.iconCircle}>
             <Text style={styles.iconEmoji}>📱</Text>
           </View>
-          <Text style={styles.title}>Verify OTP</Text>
-          <Text style={styles.subtitle}>Enter the 6-digit code sent to</Text>
+          <Text style={styles.title}>{t("Verify OTP")}</Text>
+          <Text style={styles.subtitle}>{t(delivery === 'console'
+            ? 'Local test. Enter the code from the backend terminal.'
+            : process.env.EXPO_PUBLIC_DEMO === 'true' ? 'Demo code: 123456' : 'Enter the 6-digit code sent to')}</Text>
           <Text style={styles.phone}>{phone}</Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardLabel}>Enter OTP</Text>
+          <Text style={styles.cardLabel}>{t("Enter OTP")}</Text>
 
-          <View style={styles.otpRow}>
-            {otp.map((digit, i) => (
-              <TextInput
-                key={i}
-                ref={ref => inputs.current[i] = ref}
-                value={digit}
-                onChangeText={text => handleChange(text.slice(-1), i)}
-                style={[styles.otpBox, digit ? styles.otpBoxFilled : null]}
-                keyboardType="numeric"
-                maxLength={1}
-                textAlign="center"
-                selectionColor="#2E6B2E"
-              />
-            ))}
-          </View>
+          <TextInput
+            ref={input} value={otp} onChangeText={text => setOtp(text.replace(/[^0-9]/g, '').slice(0, 6))}
+            accessibilityLabel={t('Enter OTP')} autoComplete="one-time-code" inputMode="numeric"
+            editable={!loading && !resending} onSubmitEditing={handleVerify}
+            style={styles.otpBox}
+          />
 
           <TouchableOpacity
             onPress={handleVerify}
-            disabled={loading}
+            disabled={loading || resending}
             style={[styles.verifyBtn, loading && styles.verifyBtnDisabled]}
             activeOpacity={0.85}
           >
             {loading
               ? <ActivityIndicator color="#fff" size="small" />
-              : <Text style={styles.verifyBtnText}>Verify OTP</Text>
+              : <Text style={styles.verifyBtnText}>{t("Verify OTP")}</Text>
             }
           </TouchableOpacity>
 
           <View style={styles.resendRow}>
-            <Text style={styles.resendLabel}>Didn't receive OTP? </Text>
-            <TouchableOpacity onPress={handleResend} disabled={timer > 0}>
+            <Text style={styles.resendLabel}>{t("Didn't receive OTP?")}</Text>
+            <TouchableOpacity onPress={handleResend} disabled={timer > 0 || resending || loading}>
               <Text style={[styles.resendTimer, timer === 0 && styles.resendActive]}>
-                {timer > 0 ? `Resend in ${timer}s` : 'Resend OTP'}
+                {timer > 0 ? `${t('Resend OTP')} · ${timer}` : t('Resend OTP')}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
 
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.changeBtn}>
-          <Text style={styles.changeBtnText}>Change Number</Text>
+          <Text style={styles.changeBtnText}>{t("Change Number")}</Text>
         </TouchableOpacity>
 
-      </View>
+      </ScrollView>
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#EFF6EE',
   },
   inner: {
-    flex: 1,
+    flexGrow: 1,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 520,
     paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   backBtn: {
     marginTop: 12,
@@ -200,25 +206,17 @@ const styles = StyleSheet.create({
     color: '#1A3A1A',
     marginBottom: 14,
   },
-  otpRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
   otpBox: {
-    flex: 1,
-    aspectRatio: 1,
-    marginHorizontal: 4,
+    minHeight: 54,
+    width: '100%',
+    marginBottom: 16,
+    letterSpacing: 10,
     borderRadius: 12,
     backgroundColor: '#E8F5E9',
     fontSize: 18,
     fontWeight: '700',
     color: '#1A3A1A',
     textAlign: 'center',
-    maxHeight: 50,
-  },
-  otpBoxFilled: {
-    backgroundColor: '#C8E6C9',
   },
   verifyBtn: {
     backgroundColor: '#3A7D3A',

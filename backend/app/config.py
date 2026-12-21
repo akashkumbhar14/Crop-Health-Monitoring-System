@@ -1,6 +1,19 @@
 from pydantic_settings import BaseSettings
-from typing import List
+from typing import List, Literal
+from pathlib import Path
 from functools import lru_cache
+
+
+def resolve_env_file(directory: Path) -> Path:
+    """Prefer this checkout's .env, otherwise allow a private local file reference."""
+    local = directory / ".env"
+    reference = directory / ".env.path"
+    if not reference.is_file() or (local.is_file() and local.stat().st_size):
+        return local
+    target = Path(reference.read_text(encoding="utf-8-sig").strip())
+    if not target.is_absolute() or target.name != ".env" or not target.is_file():
+        raise RuntimeError("Check backend/.env.path. It must point to an existing .env file.")
+    return target
 
 
 class Settings(BaseSettings):
@@ -24,11 +37,13 @@ class Settings(BaseSettings):
     # ── Twilio (OTP) ──────────────────────────────────────────────────────
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_VERIFY_SERVICE_SID: str = ""
+    OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms"] = "console"
     TWILIO_PHONE_NUMBER: str = ""
 
-    # ── LLM (OpenAI) ──────────────────────────────────────────────────────
+    # Chat provider
     GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
     GROQ_TEMPERATURE: float = 0.2
 
     # ── Weather ───────────────────────────────────────────────────────────
@@ -65,8 +80,9 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",")]
 
     class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+        env_file = resolve_env_file(Path(__file__).resolve().parents[1])
+        env_file_encoding = "utf-8-sig"
+        hide_input_in_errors = True
         case_sensitive = True
         extra = "ignore"
 

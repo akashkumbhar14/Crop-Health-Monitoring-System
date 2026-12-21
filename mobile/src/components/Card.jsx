@@ -1,10 +1,12 @@
+import { useTheme } from '../context/ThemeContext'
 import React from 'react'
 import { View, StyleSheet } from 'react-native'
-import { COLORS, RADIUS, SHADOWS } from '../constants/theme'
+import { COLORS, RADIUS } from '../constants/theme'
 
 export default function Card({ children, style }) {
+  const { colors } = useTheme()
   return (
-    <View style={[styles.card, SHADOWS.medium, style]}>
+    <View style={[styles.card, { backgroundColor: colors.backgroundCard, borderColor: colors.borderLight }, style]}>
       {children}
     </View>
   )

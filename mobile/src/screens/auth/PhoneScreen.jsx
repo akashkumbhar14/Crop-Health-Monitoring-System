@@ -1,3 +1,6 @@
+import { useLanguage } from '../../context/LanguageContext'
+import { useTheme } from '../../context/ThemeContext'
+import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import {
   View, Text, StyleSheet, ScrollView,
@@ -9,28 +12,32 @@ import Button from '../../components/Button'
 import { sendOTP } from '../../services/api'
 
 export default function PhoneScreen({ navigation }) {
+  const { t, notify, language, locale } = useLanguage()
+  const styles = useThemedStyles(baseStyles)
+  const { dark } = useTheme()
   const [phone, setPhone] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [focused, setFocused] = useState(false)
 
   const handleSendOTP = async () => {
-    if (!phone || phone.length < 10) {
+    if (loading) return
+    if (!/^[6-9][0-9]{9}$/.test(phone)) {
       setError('Please enter a valid phone number')
       return
     }
     setError('')
     setLoading(true)
     try {
-      const formatted = phone.startsWith('+') ? phone : `+91${phone}`
+      const formatted = `+91${phone}`
       const res = await sendOTP(formatted)
       if (res.message) {
-        navigation.navigate('OTP', { phone: formatted })
+        navigation.navigate('OTP', { phone: formatted, delivery: res.delivery })
       } else {
-        Alert.alert('Error', res.detail || 'Failed to send OTP')
+        notify('Error', res.status === 429 ? 'Wait 30 seconds before requesting another code.' : 'Failed to send OTP')
       }
     } catch (e) {
-      Alert.alert('Error', 'Network error. Please check your connection.')
+      notify('Error', 'Network error. Please check your connection.')
     } finally {
       setLoading(false)
     }
@@ -38,7 +45,7 @@ export default function PhoneScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor={COLORS.background} barStyle="dark-content" />
+      <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -54,23 +61,25 @@ export default function PhoneScreen({ navigation }) {
               <Text style={styles.logoEmoji}>🌿</Text>
             </View>
             <Text style={styles.appName}>AgroAssist</Text>
-            <Text style={styles.tagline}>Smart Crop Health Monitoring</Text>
+            <Text style={styles.tagline}>{t("Smart Crop Health Monitoring")}</Text>
           </View>
 
           {/* Card */}
           <View style={styles.card}>
-            <Text style={styles.cardLabel}>Enter Mobile Number</Text>
+            <Text style={styles.cardLabel}>{t("Enter Mobile Number")}</Text>
 
             <View style={[styles.phoneRow, focused && styles.phoneRowFocused, error ? styles.phoneRowError : null]}>
               <View style={styles.countryCode}>
                 <Text style={styles.flag}>🇮🇳</Text>
                 <Text style={styles.countryCodeText}>+91</Text>
-                <Text style={styles.chevron}>▾</Text>
               </View>
               <View style={styles.divider} />
               <TextInput
                 value={phone}
                 onChangeText={(t) => { setPhone(t.replace(/[^0-9]/g, '')); setError('') }}
+                accessibilityLabel={t("Enter Mobile Number")}
+                autoComplete="tel-national"
+                onSubmitEditing={handleSendOTP}
                 placeholder="98765 43210"
                 placeholderTextColor={COLORS.textMuted}
                 keyboardType="phone-pad"
@@ -80,7 +89,7 @@ export default function PhoneScreen({ navigation }) {
                 style={styles.phoneInput}
               />
             </View>
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {error ? <Text style={styles.errorText}>{t(error)}</Text> : null}
 
             <TouchableOpacity
               onPress={handleSendOTP}
@@ -91,7 +100,7 @@ export default function PhoneScreen({ navigation }) {
               {loading ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.sendBtnText}>Send OTP  →</Text>
+                <Text style={styles.sendBtnText}>{t("Send OTP  →")}</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -105,7 +114,7 @@ export default function PhoneScreen({ navigation }) {
             ].map((f, i) => (
               <View key={i} style={styles.pill}>
                 <Text style={styles.pillIcon}>{f.icon}</Text>
-                <Text style={styles.pillText}>{f.text}</Text>
+                <Text style={styles.pillText}>{t(f.text)}</Text>
               </View>
             ))}
           </View>
@@ -117,7 +126,7 @@ export default function PhoneScreen({ navigation }) {
 
 import { TextInput, ActivityIndicator } from 'react-native'
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#EFF6EE',

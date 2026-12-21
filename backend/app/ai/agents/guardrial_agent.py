@@ -77,7 +77,7 @@ Your responsibilities:
    - Devanagari script (e.g. मराठी, हिंदी) → identify as marathi or hindi based on vocabulary.
    - Roman script with Marathi/Hindi words (e.g. "maza oos", "meri fasal") → marathi or hindi.
    - Default to english if uncertain.
-   - All your rejection_reason and follow_up_message must be written in the detected language.
+   - Write rejection_reason and follow_up_message in {reply_language}, the user's selected language.
 
 2. SAFETY CHECK
    - Block offensive, abusive, or hate speech queries. Set is_safe=False, next_node=blocked.
@@ -130,6 +130,9 @@ def guardrail_agent(state: AgentState) -> AgentState:
     user_input = (state.get("user_input") or "").strip()
     image_path = state.get("image_path")
     request_type = state.get("request_type", "chat")
+    reply_language = state.get("user_language")
+    if reply_language not in SUPPORTED_LANGUAGES:
+        reply_language = "english"
 
     logger.info("=" * 50)
     logger.info("Guardrail agent start")
@@ -170,8 +173,12 @@ def guardrail_agent(state: AgentState) -> AgentState:
             "is_safe": False,
             "guardrail_flag": "blocked",
             "next_node": "blocked",
-            "user_language": "english",
-            "rejection_reason": "Please provide a crop name and your question.",
+            "user_language": reply_language,
+            "rejection_reason": {
+                "english": "Please provide a crop name and your question.",
+                "marathi": "कृपया पिकाचे नाव आणि तुमचा प्रश्न लिहा.",
+                "hindi": "कृपया फसल का नाम और अपना सवाल लिखें।",
+            }[reply_language],
             "requires_follow_up": False,
             "follow_up_message": None,
             "extracted_entities": {},
@@ -179,7 +186,11 @@ def guardrail_agent(state: AgentState) -> AgentState:
 
     # Hard block — unsupported crop
     if plant_name and not is_plant_supported(plant_name):
-        active = ", ".join(get_active_plants())
+        crop_names = {"english": "sugarcane", "marathi": "ऊस", "hindi": "गन्ना"}
+        active = ", ".join(
+            crop_names[reply_language] if crop.lower() == "sugarcane" else crop
+            for crop in get_active_plants()
+        )
         logger.warning(f"Guardrail blocked unsupported crop: {plant_name}")
         return {
             **state,
@@ -187,8 +198,12 @@ def guardrail_agent(state: AgentState) -> AgentState:
             "is_safe": False,
             "guardrail_flag": "blocked",
             "next_node": "blocked",
-            "user_language": "english",
-            "rejection_reason": f"'{plant_name}' is not supported yet. Currently supported: {active}.",
+            "user_language": reply_language,
+            "rejection_reason": {
+                "english": f"'{plant_name}' is not supported yet. Currently supported: {active}.",
+                "marathi": f"या पिकासाठी अद्याप सेवा उपलब्ध नाही. उपलब्ध पिके: {active}.",
+                "hindi": f"इस फसल के लिए सेवा अभी उपलब्ध नहीं है। उपलब्ध फसलें: {active}।",
+            }[reply_language],
             "requires_follow_up": False,
             "follow_up_message": None,
             "extracted_entities": {},
@@ -208,6 +223,7 @@ def guardrail_agent(state: AgentState) -> AgentState:
         )
 
         result: GuardrailResult = chain.invoke({
+            "reply_language": reply_language,
             "conversation_history": conversation_history,
             "supported_crops": active_crops,
             "plant_name": plant_name or "not provided",
@@ -236,7 +252,7 @@ def guardrail_agent(state: AgentState) -> AgentState:
             "guardrail_flag": result.guardrail_flag,
             "next_node": result.next_node,
             "user_input": result.user_input,       # cleaned English query
-            "user_language": detected_language,     # detected language
+            "user_language": reply_language,
             "rejection_reason": result.rejection_reason,
             "requires_follow_up": result.requires_follow_up,
             "follow_up_message": result.follow_up_message,
@@ -251,8 +267,12 @@ def guardrail_agent(state: AgentState) -> AgentState:
             "is_safe": False,
             "guardrail_flag": "blocked",
             "next_node": "blocked",
-            "user_language": "english",
-            "rejection_reason": "Unable to validate request. Please try again.",
+            "user_language": reply_language,
+            "rejection_reason": {
+                "english": "Unable to validate request. Please try again.",
+                "marathi": "विनंती तपासता आली नाही. कृपया पुन्हा प्रयत्न करा.",
+                "hindi": "अनुरोध की जाँच नहीं हो सकी। कृपया फिर से कोशिश करें।",
+            }[reply_language],
             "requires_follow_up": False,
             "follow_up_message": None,
             "extracted_entities": {},

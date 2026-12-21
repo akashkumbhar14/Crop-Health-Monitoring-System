@@ -1,3 +1,5 @@
+import { useTheme } from '../context/ThemeContext'
+import { useThemedStyles } from '../context/ThemeContext'
 import React, { useEffect, useRef } from 'react'
 import {
   View,
@@ -9,6 +11,8 @@ import {
 } from 'react-native'
 
 export default function SplashScreen({ onAnimationComplete }) {
+  const styles = useThemedStyles(baseStyles)
+  const { dark } = useTheme()
   const fadeAnim = useRef(new Animated.Value(1)).current // Initial opacity is 1
 
   useEffect(() => {
@@ -30,7 +34,7 @@ export default function SplashScreen({ onAnimationComplete }) {
 
   return (
     <Animated.View style={[styles.root, { opacity: fadeAnim }]}>
-      <StatusBar backgroundColor="#EFF6EE" barStyle="dark-content" />
+      <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       
       {/* Central Content Container */}
       <View style={styles.centerContainer}>
@@ -46,7 +50,7 @@ export default function SplashScreen({ onAnimationComplete }) {
   )
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFillObject, // Covers the entire viewport absolute grid layer
     backgroundColor: '#EFF6EE',       // Matches your light sage green app theme background exactly
