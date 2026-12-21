@@ -72,7 +72,7 @@ class LoginSetupTests(unittest.TestCase):
         self.check.assert_not_called()
 
     def test_console_mode_never_calls_twilio_or_stores_plaintext(self):
-        settings.OTP_PROVIDER = "console"
+        settings.APP_ENV = "local"
         with patch("app.core.otp.secrets.randbelow", return_value=12345), patch("app.core.otp.logger.warning"):
             response = self.request_code()
         self.assertEqual(response.json()["delivery"], "console")
@@ -88,5 +88,13 @@ class LoginSetupTests(unittest.TestCase):
             validate_provider()
         settings.OTP_PROVIDER = "console"
         settings.APP_ENV = "production"
-        with self.assertRaises(RuntimeError):
+        with self.assertRaisesRegex(RuntimeError, "TWILIO_VERIFY_SERVICE_SID"):
             validate_provider()
+
+    def test_nonlocal_modes_use_verify_with_old_console_setting(self):
+        settings.OTP_PROVIDER = "console"
+        for mode in ("development", "production"):
+            with self.subTest(mode=mode):
+                settings.APP_ENV = mode
+                self.assertEqual(settings.otp_provider, "twilio_verify")
+                self.assertFalse(settings.debug_enabled)

@@ -3,7 +3,7 @@ import React, { useState } from 'react'
 import { View, TextInput, Text, StyleSheet, TouchableOpacity } from 'react-native'
 import { COLORS, RADIUS, SIZES, FONTS } from '../constants/theme'
 
-export default function Input({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize, error, icon, style, inputStyle }) {
+export default function Input({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize, error, icon, style, inputStyle, onSubmitEditing, returnKeyType }) {
   const { colors } = useTheme()
   const [focused, setFocused] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -18,6 +18,8 @@ export default function Input({ label, value, onChangeText, placeholder, secureT
       ]}>
         {icon && <View style={styles.iconWrap}>{icon}</View>}
         <TextInput
+          onSubmitEditing={onSubmitEditing}
+          returnKeyType={returnKeyType}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}

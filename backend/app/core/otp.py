@@ -25,11 +25,9 @@ class DeliveryUnavailable(Exception):
 
 
 def validate_provider():
-    if settings.OTP_PROVIDER == "console":
-        if settings.APP_ENV != "development":
-            raise RuntimeError("Console OTP is only available in development.")
+    if settings.is_local:
         return
-    extra = "TWILIO_VERIFY_SERVICE_SID" if settings.OTP_PROVIDER == "twilio_verify" else "TWILIO_PHONE_NUMBER"
+    extra = "TWILIO_VERIFY_SERVICE_SID" if settings.otp_provider == "twilio_verify" else "TWILIO_PHONE_NUMBER"
     missing = [name for name in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", extra)
                if not getattr(settings, name).strip()]
     if missing:
@@ -60,7 +58,7 @@ async def store_otp(db, phone, otp, *, throttle=False):
     if throttle:
         query["created_at"] = {"$lte": now - timedelta(seconds=OTP_RESEND_SECONDS)}
     record = {
-        "phone": phone, "challenge_id": challenge, "provider": settings.OTP_PROVIDER,
+        "phone": phone, "challenge_id": challenge, "provider": settings.otp_provider,
         "created_at": now, "attempts": 0, "verified": False, "ready": not throttle,
         "digest": _digest(phone, challenge, otp) if otp else None,
         "verification_sid": None,
@@ -74,7 +72,7 @@ async def store_otp(db, phone, otp, *, throttle=False):
 
 async def request_otp(db, phone):
     validate_provider()
-    provider = settings.OTP_PROVIDER
+    provider = settings.otp_provider
     otp = None if provider == "twilio_verify" else f"{secrets.randbelow(1000000):06d}"
     challenge = await store_otp(db, phone, otp, throttle=True)
     issuance = {"phone": phone, "challenge_id": challenge}
@@ -110,7 +108,7 @@ async def request_otp(db, phone):
 
 async def verify_otp(db, phone: str, otp: str) -> dict:
     active = {
-        "phone": phone, "provider": settings.OTP_PROVIDER, "ready": True,
+        "phone": phone, "provider": settings.otp_provider, "ready": True,
         "verified": False, "attempts": {"$lt": OTP_MAX_ATTEMPTS},
         "created_at": {"$gt": datetime.now(timezone.utc) - timedelta(seconds=OTP_TTL_SECONDS)},
     }
@@ -124,7 +122,7 @@ async def verify_otp(db, phone: str, otp: str) -> dict:
     )
     if not attempt:
         return invalid
-    if settings.OTP_PROVIDER == "twilio_verify":
+    if settings.otp_provider == "twilio_verify":
         try:
             check = await asyncio.to_thread(
                 _verify_service().verification_checks.create,

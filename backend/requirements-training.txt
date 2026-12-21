@@ -1,0 +1,17 @@
+-r requirements.txt
+# Optional training and experimental agent graph
+pandas
+matplotlib
+seaborn
+tensorflow
+scikit-learn
+langgraph
+langchain
+langchain-core
+langchain-community
+langchain-groq
+langchain-openai
+langchain-chroma
+langchain-text-splitters
+cloudinary
+pypdf

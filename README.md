@@ -1,41 +1,144 @@
-# AgroAssist Crop Health Monitoring
+# AgroAssist · Crop Health Monitoring System
 
-AgroAssist is an Expo mobile app backed by FastAPI and MongoDB. It provides phone OTP sign-in, farmer profiles, sugarcane image analysis, and crop-advisor chat.
+AgroAssist helps farmers track changes across a whole field and examine individual sugarcane leaves. A farmer can draw a field on a map, compare satellite readings, scan a leaf photo and ask a crop question in English, Marathi or Hindi.
 
-See the [implementation plan](PLAN.md) for the sequence of small, testable milestones.
+**Example** — A farmer notices that the field’s vegetation index fell from 0.78 to 0.58. AgroAssist flags the drop for inspection. The farmer can then take a close-up leaf photo or ask an expert. A satellite reading alone cannot identify a disease.
 
-## Backend
+[Run locally](#run-locally) · [Map a field](#map-a-field) · [Understand alerts](#understand-alerts) · [Configure services](#configure-services) · [Run tests](#run-tests)
 
-Use a local MongoDB server or an Atlas cluster. Run these commands from the repository root on Windows.
+## What you can do
 
-```powershell
-Set-Location backend
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+| Screen | What happens |
+| --- | --- |
+| Sign in | Verify a phone number with a one-time code and save a farmer profile. |
+| Dashboard | Check local weather, daily tasks and the latest scan. |
+| Profile → My Farms | Register multiple fields, mark boundaries and request Sentinel-2 checks. |
+| Crop scan | Screen a sugarcane leaf, revisit saved results and share a dated report. |
+| Advisor | Ask farming questions in the selected language. |
+| Community | Submit a question for expert review. Only approved replies become public. |
+| Market | Place cash-on-delivery orders and review your receipts. |
+
+This is a development project. Satellite checks run on demand. Background monitoring, automatic SMS alerts, live inventory and shipment tracking are outside the current implementation. Model accuracy still needs evaluation on labeled field photographs.
+
+## How it works
+
+```mermaid
+flowchart TD
+  A[Expo app on web, Android or iOS] --> B[FastAPI]
+  A --> C[OpenStreetMap tiles and Open-Meteo place search]
+  B --> D[(MongoDB)]
+  B --> E[Twilio Verify for sign-in]
+  B --> F[Copernicus Sentinel-2 field statistics]
+  B --> G[CPU sugarcane classifier]
+  B --> H[Groq text advisor]
 ```
 
-Keep credentials in the ignored `backend/.env`. Generate a random `SECRET_KEY` for a new installation and keep it stable. Do not overwrite an existing file. Restart the backend after changing settings.
+| Directory | Contents |
+| --- | --- |
+| [mobile/src/screens](mobile/src/screens) | User interface, field map, advisor and checkout |
+| [mobile/src/services](mobile/src/services) | API requests and session renewal |
+| [backend/app/api/v1/routes](backend/app/api/v1/routes) | Authentication, farms, scans, chat, community and orders |
+| [backend/app/services](backend/app/services) | Field measurements, satellite filtering and advisor requests |
+| [backend/app/ai/ml](backend/app/ai/ml) | Sugarcane model weights, preprocessing and CPU inference |
+| [backend/tests](backend/tests) and [mobile/tests](mobile/tests) | Automated checks |
 
-If you already maintain a private backend `.env` in another checkout, you can put its absolute path on one line in the ignored `backend/.env.path`. Leave the local `backend/.env` empty or absent and skip the template copy. A nonempty local file takes priority. Neither file belongs in Git.
+## Run locally
 
-1. For free local OTP testing use `APP_ENV=development` and `OTP_PROVIDER=console`. Codes appear only in the private backend terminal. Keep this mode on a trusted development machine.
-2. For SMS testing fill `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` from Twilio Verify. Use a six-digit service and verify the trial recipient. Set `OTP_PROVIDER=twilio_verify` only when ready to use trial units or pay for delivery. A sender number is only used by the alternative `twilio_sms` mode.
-3. Set `MONGODB_URL` to the complete Atlas Drivers URI with a database user and URL-encoded password. Allow your backend IP and grant read/write access to `MONGODB_DB_NAME`. Both OTP modes need MongoDB for challenge state and farmer profiles.
-4. Cloudinary image storage and Groq chat are optional for sign-in. Leave `OPENAI_API_KEY` empty to avoid paid embeddings. The Copernicus fields are reserved for a future integration.
+Use Python 3.12, Node.js 22 with npm, Git, and either a running MongoDB server or an Atlas database. The commands below use PowerShell. The repository includes the trained model, so the first download is about 80 MB.
+
+### 1. Prepare the backend
+
+```powershell
+git clone https://github.com/akashkumbhar14/Crop-Health-Monitoring-System.git
+Set-Location Crop-Health-Monitoring-System/backend
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Paste the generated value into `SECRET_KEY` in `backend/.env`. Keep it private and stable. Leave `APP_ENV=local` for the first run. The defaults use `mongodb://localhost:27017` and the database `agroassist`. For Atlas, replace `MONGODB_URL` with the complete driver URI, allow the backend IP and grant the database user read/write access.
 
 ```powershell
 .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-API docs are at `/docs` when debugging is enabled. For local web testing, use `EXPO_PUBLIC_API_URL=http://localhost:8000` and turn off demo mode. For a physical phone, bind the API to a reachable interface on a trusted network. Never put backend secrets in Expo variables.
+Check [API health](http://127.0.0.1:8000/health). [Interactive API docs](http://127.0.0.1:8000/docs) are available in local mode with debugging enabled.
 
-From `backend/`, install test dependencies with `.venv/Scripts/python -m pip install -r requirements-test.txt`. Run `.venv/Scripts/python -m unittest discover -s tests -v` to check startup, mobile API routes, and authentication with external services mocked.
+### 2. Start the web app
 
-## Mobile
+Open a second PowerShell window in the cloned repository root.
 
-From the repository root, open `mobile`, run `npm ci`, and copy `.env.example` to `.env`. The example points to the host machine from the Android emulator. For a physical device, set the API URL to the computer's LAN address. Use HTTPS for deployed environments.
+```powershell
+Set-Location mobile
+npm ci
+$env:EXPO_PUBLIC_API_URL="http://localhost:8000"
+npx expo start --web --port 8083
+```
 
-Run `npm run android` or, on macOS, `npm run ios` to build the native app. Camera and gallery access use a native image picker. The included model supports sugarcane. Community posts are sample content.
+Open [localhost:8083](http://localhost:8083). Request a sign-in code and read it in the backend terminal. Complete your profile, then open **Profile → My Farms**. You can test field editing and preview an alert without paid credentials.
 
-The market supports cash on delivery only. The authenticated orders API validates prices and stores receipts and delivery addresses in MongoDB. My Orders shows the latest 50 orders for the signed-in farmer. Seller dispatch, shipment tracking and payment collection are not connected.
+For native builds, use `npm run android` or `npm run ios` on macOS with the corresponding native toolchain. The Android emulator reaches the host at `10.0.2.2`. A physical phone needs a reachable API URL. Use HTTPS for deployment. Never put private keys in Expo variables.
+
+## Map a field
+
+1. Register a field with its name, crop and area in acres. This list is separate from the original single-farm profile.
+2. Select **Map field**. Search for a village or town, optionally adding a district or state after a comma. You can also enter decimal latitude and longitude or use GPS.
+3. Select a search result and zoom in. Drag or tap to position the red target, then press **Add corner**. Repeat around the perimeter in order. Alternatively paste one latitude, longitude pair per line.
+4. Select **Find corners** to review the outline. Enable **Show NDVI decline alerts** if desired, then **Save boundary**.
+5. Use **Check vegetation** with Copernicus configured. The app displays the latest six usable dates.
+
+A field can be far from your phone. The size limits apply to the polygon itself. Use 3–64 distinct corners, avoid crossing edges, and keep the area between 100 square metres and 400 hectares. Area estimates are approximate. The API stores coordinates in longitude, latitude order. Changing the outline resets its satellite history. Toggling alerts preserves it.
+
+## Understand alerts
+
+**Preview alert** shows an example on your device. It does not send an SMS or change the farm’s data.
+
+> Sample only
+>
+> East field · NDVI 0.78 → 0.58
+>
+> Vegetation declined. Inspect the field.
+
+**Real warnings** appear in My Farms when alerts are enabled and NDVI falls by at least 0.15 between the two most recent usable dates in the last 30 complete UTC days. Press **Check vegetation** to request readings. The backend reuses results for 12 hours. There is no scheduled daily scan or guaranteed delivery time.
+
+NDVI measures greenness using near-infrared and red light. The calculation is `(B08 − B04) / (B08 + B04)`. AgroAssist requests Sentinel-2 L2A statistics for the polygon, keeping vegetation and bare soil pixels. A day needs at least five usable pixels and 60% usable coverage. Clouds and tiny plots can leave too little data. Check recent harvests, irrigation, weather and crop stage before interpreting a drop.
+
+## Configure services
+
+See [backend/.env.example](backend/.env.example) for all settings. Restart the API after changes. An optional ignored `backend/.env.path` can point to an existing private .env file when the local one is empty.
+
+| Setting | When you need it |
+| --- | --- |
+| `APP_ENV=local` | Terminal OTP. Hosted chat, leaf analysis and fresh satellite requests are disabled. MongoDB still uses the configured database. Map and weather requests can still use the internet. |
+| `APP_ENV=development` or `production` | Enables live integrations. Both modes require a working OTP provider. Provider quotas and charges may apply. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | Twilio Verify for login codes. A trial may require verified recipients. |
+| `OTP_PROVIDER=twilio_sms`, `TWILIO_PHONE_NUMBER` | Alternative direct OTP delivery. Use an SMS-capable Twilio sender, never the recipient’s personal number. |
+| `COPERNICUS_CLIENT_ID`, `COPERNICUS_CLIENT_SECRET` | Copernicus Data Space OAuth credentials for satellite statistics. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Text advisor and optional explanations of leaf screening results. |
+| `EXPERT_FARMER_IDS` | Comma-separated MongoDB farmer IDs for trusted reviewers. Without a reviewer, questions stay pending. Reviewers cannot publish their own submissions. |
+
+### Data and model limitations
+
+- Place names go to Open-Meteo and map tiles come from OpenStreetMap. Satellite checks send field polygons to Copernicus. The database keeps up to 60 readings per boundary.
+- Upload a clear sugarcane leaf photo in JPEG, PNG or WebP format, up to 8 MB. The bundled DenseNet201 classifier supports Healthy, RedRot and RedRust. It cannot reliably identify unrelated plants. Low-confidence results prompt another photo.
+- The API processes the image in memory. MongoDB stores successful reports, and scan history lists the latest 30. Groq receives text context and preliminary labels, not the image. Avoid personal information in questions.
+- Cloudinary and OpenAI are unused by the current routes. Optional experimental training dependencies are in [requirements-training.txt](backend/requirements-training.txt).
+- The dashboard checklist is stored on the device. Order receipts and delivery addresses are stored in MongoDB. Payment is collected offline.
+
+## Run tests
+
+From the repository root after setup, run the following commands.
+
+```powershell
+Set-Location backend
+.venv/Scripts/python -m pip install -r requirements-test.txt
+.venv/Scripts/python -m unittest discover -s tests -v
+Set-Location ../mobile
+node --test tests/*.test.mjs
+npx expo export --platform all
+```
+
+Automated checks cover authentication, field ownership and persistence, map coordinates, satellite filtering, alert thresholds, session renewal, community moderation and order validation. A successful export does not verify physical-device gestures, live OTP delivery or the classifier’s accuracy.
+
+See [PLAN.md](PLAN.md) for project milestones and remaining work.

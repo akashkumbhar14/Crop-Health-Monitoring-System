@@ -1,30 +1,39 @@
+import { authenticatedFetch } from './session'
 import { Platform } from 'react-native'
 import { API, BASE_URL } from '../constants/api'
 
+export async function farms(draft) {
+  const response = await privateRequest(BASE_URL + '/api/v1/farms', {
+    method: draft ? 'POST' : 'GET',
+    body: draft ? JSON.stringify(draft) : undefined,
+  })
+  if (!response.ok) {
+    const error = new Error('Farm request failed')
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
+
+export async function updateField(id, boundary) {
+  const action = boundary ? 'boundary' : 'monitor'
+  const response = await privateRequest(BASE_URL + '/api/v1/farms/' + id + '/' + action, {
+    method: boundary ? 'PUT' : 'POST',
+    body: boundary ? JSON.stringify(boundary) : undefined,
+  })
+  if (!response.ok) throw Object.assign(new Error(action), { status: response.status })
+  return response.json()
+}
+
 export async function orders(checkout) {
-  const response = await fetch(BASE_URL + '/api/v1/orders', {
+  const response = await privateRequest(BASE_URL + '/api/v1/orders', {
     method: checkout ? 'POST' : 'GET',
-    headers: await authHeaders(),
     body: checkout ? JSON.stringify(checkout) : undefined,
   })
   if (!response.ok) throw new Error('Order request failed')
   const data = await response.json()
   if (checkout ? !data.id : !Array.isArray(data)) throw new Error('Invalid receipt')
   return data
-}
-
-const getToken = async () => {
-  if (Platform.OS === 'web') return localStorage.getItem('access_token')
-  const AsyncStorage = require('@react-native-async-storage/async-storage').default
-  return AsyncStorage.getItem('access_token')
-}
-
-const authHeaders = async () => {
-  const token = await getToken()
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  }
 }
 
 export const sendOTP = async (phone) => {
@@ -48,10 +57,8 @@ export const verifyOTP = async (phone, otp) => {
 }
 
 export const completeProfile = async (data) => {
-  const headers = await authHeaders()
-  const res = await fetch(API.COMPLETE_PROFILE, {
+  const res = await privateRequest(API.COMPLETE_PROFILE, {
     method: 'POST',
-    headers,
     body: JSON.stringify(data),
   })
   return res.json()
@@ -62,17 +69,33 @@ export const refreshSession = async (refreshToken) => {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: refreshToken }),
   })
-  return response.ok ? response.json() : null
+  if (response.status === 401 || response.status === 403) return null
+  if (!response.ok) throw new Error('Session refresh unavailable')
+  return response.json()
 }
 
+const storage = Platform.OS === 'web' ? {
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+} : require('@react-native-async-storage/async-storage').default
+
+export const privateRequest = authenticatedFetch(storage, refreshSession)
+
 export const getMe = async (accessToken) => {
-  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : await authHeaders()
-  const res = await fetch(API.ME, { headers })
+  const res = accessToken
+    ? await fetch(API.ME, { headers: { Authorization: 'Bearer ' + accessToken } })
+    : await privateRequest(API.ME)
+  if (!res.ok && res.status !== 401 && res.status !== 403) throw new Error('Profile unavailable')
   return res.json()
 }
 
+export async function scanHistory() {
+  const response = await privateRequest(BASE_URL + '/api/v1/predictions/history')
+  if (!response.ok) throw new Error('History unavailable')
+  return response.json()
+}
+
 export const predictDisease = async (imageUri, plantName, userQuery, language, webFile) => {
-  const token = await getToken()
   const formData = new FormData()
   if (Platform.OS === 'web') {
     const file = webFile || await (await fetch(imageUri)).blob()
@@ -84,21 +107,16 @@ export const predictDisease = async (imageUri, plantName, userQuery, language, w
   formData.append('user_query', userQuery || 'Analyze this crop image')
   formData.append('language', language || 'english')
 
-  const res = await fetch(API.PREDICT, {
+  const res = await privateRequest(API.PREDICT, {
     method: 'POST',
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
     body: formData,
   })
   return res.json()
 }
 
 export const sendChatMessage = async (message, plantName, language, sessionId) => {
-  const headers = await authHeaders()
-  const res = await fetch(API.CHAT, {
+  const res = await privateRequest(API.CHAT, {
     method: 'POST',
-    headers,
     body: JSON.stringify({
       message,
       plant_name: plantName || null,
@@ -110,22 +128,30 @@ export const sendChatMessage = async (message, plantName, language, sessionId) =
 }
 
 export const getChatMemory = async () => {
-  const headers = await authHeaders()
-  const res = await fetch(API.CHAT_MEMORY, { headers })
+  const res = await privateRequest(API.CHAT_MEMORY)
   return res.json()
 }
 
 export const clearChatMemory = async () => {
-  const headers = await authHeaders()
-  const res = await fetch(API.CHAT_MEMORY, { method: 'DELETE', headers })
+  const res = await privateRequest(API.CHAT_MEMORY, { method: 'DELETE' })
   return res.json()
 }
 
 export async function saveLanguage(language) {
-  const response = await fetch(API.ME, {
-    method: 'PUT', headers: await authHeaders(), body: JSON.stringify({ language }),
+  const response = await privateRequest(API.ME, {
+    method: 'PUT', body: JSON.stringify({ language }),
   })
   const data = await response.json()
   if (!response.ok || data.language !== language) throw new Error('Failed to update profile')
   return data
+}
+
+export async function community(payload, id) {
+  const url = BASE_URL + '/api/v1/community' + (id ? '/' + id + '/review' : '')
+  const response = await privateRequest(url, {
+    method: payload ? 'POST' : 'GET',
+    body: payload ? JSON.stringify(payload) : undefined,
+  })
+  if (!response.ok) throw new Error('Community unavailable')
+  return response.json()
 }

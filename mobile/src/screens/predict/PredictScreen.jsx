@@ -8,7 +8,8 @@ import {
   TouchableOpacity, Alert, StatusBar, Platform,
   TextInput, ActivityIndicator
 } from 'react-native'
-import { predictDisease } from '../../services/api'
+import Button from '../../components/Button'
+import { predictDisease, scanHistory } from '../../services/api'
 import { launchImageLibrary, launchCamera } from '../../services/imagePicker'
 
 const PLANTS = [
@@ -33,6 +34,7 @@ export default function PredictScreen({ navigation }) {
   const [image, setImage] = useState(null)
   const [plant, setPlant] = useState('sugarcane')
 
+  const [history, setHistory] = useState(null)
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -59,11 +61,13 @@ export default function PredictScreen({ navigation }) {
     try {
       const res = await predictDisease(image.uri, plant, query || 'Analyze this crop image', language, image.file)
       if (res.success === true) {
+        setHistory(null)
         const report = { result: res, imageUri: image.uri, language }
         if (res.disease?.name) setLatest({ report, at: Date.now() })
         navigation.navigate('Result', report)
       } else {
-        notify('Analysis Failed', res.message || 'Please try again with a clearer image')
+        notify('Analysis Failed', res.message || (typeof res.detail === 'string'
+          ? res.detail : 'Please try again with a clearer image'))
       }
     } catch (e) {
       notify('Error', 'Network error. Please check your connection.')
@@ -198,6 +202,15 @@ export default function PredictScreen({ navigation }) {
           )}
         </TouchableOpacity>
 
+        <Button title={t('Scan history')} variant="outline" onPress={async () => {
+          try { setHistory(await scanHistory()) }
+          catch { notify('Error', 'Request failed. Try again.') }
+        }} />
+        {history?.length === 0 && <Text style={styles.sectionLabel}>{t('No saved scans.')}</Text>}
+        {history?.map(item => <Button key={item.detected_at} variant="outline"
+          style={{ marginTop: 8 }}
+          title={item.detected_at.slice(0, 10) + ' · ' + t(item.result.disease.name) + ' · ' + item.result.disease.confidence}
+          onPress={() => navigation.navigate('Result', item)} />)}
       </ScrollView>
     </View>
   )

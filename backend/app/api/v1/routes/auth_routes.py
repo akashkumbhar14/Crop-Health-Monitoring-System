@@ -34,8 +34,8 @@ async def send_otp(request: SendOTPRequest, db=Depends(get_db)):
         )
 
     return OTPSentResponse(
-        message="OTP created" if settings.OTP_PROVIDER == "console" else "OTP requested",
-        delivery=settings.OTP_PROVIDER,
+        message="OTP created" if settings.is_local else "OTP requested",
+        delivery=settings.otp_provider,
         phone=request.phone,
     )
 

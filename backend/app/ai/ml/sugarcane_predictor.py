@@ -1,7 +1,7 @@
 import os
 import logging
 import numpy as np
-import tensorflow as tf
+from app.ai.ml.cpu_model import CpuDenseNet
 from PIL import Image
 from scipy.signal import convolve2d
 from skimage.color import rgb2yuv, yuv2rgb
@@ -34,12 +34,11 @@ def _sharpen_image(image: np.ndarray) -> np.ndarray:
 
 def _preprocess_image(image_path: str) -> np.ndarray:
     """Load, resize, sharpen, normalize — matches trainer pipeline exactly."""
-    img = Image.open(image_path).convert("RGB")
-    img = img.resize((settings.ML_IMAGE_SIZE, settings.ML_IMAGE_SIZE))
-    img_array = np.array(img, dtype=np.float32) / 255.0
-    img_array = _sharpen_image(img_array)
-    img_array = np.clip(img_array, 0.0, 1.0)
-    return np.expand_dims(img_array, axis=0)
+    with Image.open(image_path) as source:
+        img = source.convert("RGB").resize((settings.ML_IMAGE_SIZE, settings.ML_IMAGE_SIZE))
+    # skimage converts uint8 RGB to unit range before the trainer's final division.
+    sharpened = _sharpen_image(np.asarray(img))
+    return np.expand_dims((sharpened / 255.0).astype(np.float32), axis=0)
 
 
 class SugarcanePredictor:
@@ -61,7 +60,7 @@ class SugarcanePredictor:
             )
 
         logger.info(f"Loading sugarcane ML model from: {model_path}")
-        self.model = tf.keras.models.load_model(model_path)
+        self.model = CpuDenseNet(model_path)
         logger.info("Sugarcane ML model loaded successfully")
 
     @classmethod
@@ -76,7 +75,7 @@ class SugarcanePredictor:
         Runs inference on a single crop image.
         Returns disease name, confidence score, and all class probabilities.
         """
-        if not os.path.exists(image_path):
+        if isinstance(image_path, str) and not os.path.exists(image_path):
             raise FileNotFoundError(f"Image not found: {image_path}")
 
         image = _preprocess_image(image_path)

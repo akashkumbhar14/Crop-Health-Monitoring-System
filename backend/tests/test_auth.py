@@ -19,7 +19,7 @@ from app.services.farmer_service import FarmerService
 
 class OtpTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.enterContext(patch("app.core.otp.settings.OTP_PROVIDER", "console"))
+        self.enterContext(patch("app.core.otp.settings.APP_ENV", "local"))
         self.enterContext(patch("app.core.otp.settings.SECRET_KEY", "test-only"))
         self.phone = "+919876543210"
         self.records = mongomock.MongoClient().test.otp_store

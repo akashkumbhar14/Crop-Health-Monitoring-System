@@ -1,0 +1,50 @@
+export function moveCenter(origin, zoom, dx, dy) {
+  const [lon, lat] = mapCorner(origin, zoom, 0, 0, -dx, -dy)
+  return [Math.max(-180, Math.min(180, lon)), Math.max(-80, Math.min(80, lat))]
+}
+
+export function fieldZoom(points) {
+  if (!points.length) return 5
+  const [lon, lat] = midpoint(points)
+  const radius = Math.max(...points.map(([x, y]) =>
+    Math.max(Math.abs(x - lon), Math.abs(y - lat) / Math.cos(lat * Math.PI / 180))))
+  return Math.max(2, Math.min(19, Math.floor(Math.log2(105 * 360 / (256 * radius)))))
+}
+
+export function mapCorner(center, zoom, width, height, x, y) {
+  const size = 256 * 2 ** zoom
+  const rad = Math.PI / 180
+  const lon = center[0] + (x - width / 2) * 360 / size
+  const mercator = Math.asinh(Math.tan(center[1] * rad)) - (y - height / 2) * 2 * Math.PI / size
+  return [lon, Math.atan(Math.sinh(mercator)) / rad]
+}
+
+export function appendCorner(points, point) {
+  const [lon, lat] = point
+  if (points.length >= 64 || !(Math.abs(lon) <= 180 && Math.abs(lat) <= 80) ||
+      points.some(([x, y]) => Math.abs(x - lon) < 1e-7 && Math.abs(y - lat) < 1e-7)) return points
+  return [...points, point]
+}
+
+export function parseCorners(text) {
+  const points = text.trim().split(/\r?\n/).map(line => {
+    const match = line.match(/^\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*$/)
+    if (!match || Math.abs(Number(match[1])) > 80 || Math.abs(Number(match[2])) > 179.9) {
+      throw new Error('Invalid coordinates')
+    }
+    return [Number(match[2]), Number(match[1])]
+  })
+  if (points.length < 3 || points.length > 64 ||
+      new Set(points.map(point => point.join(','))).size !== points.length) {
+    throw new Error('Invalid corners')
+  }
+  return points
+}
+
+export function midpoint(points) {
+  if (!points?.length) return undefined
+  return [0, 1].map(axis => {
+    const values = points.map(point => point[axis])
+    return (Math.min(...values) + Math.max(...values)) / 2
+  })
+}

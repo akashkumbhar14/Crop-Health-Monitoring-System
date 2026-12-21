@@ -11,6 +11,8 @@ from app.api.v1.routes.auth_routes import router as auth_router
 from app.api.v1.routes.predications import router as prediction_router
 from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.orders import router as orders_router
+from app.api.v1.routes.community import router as community_router
+from app.api.v1.routes.farms import router as farms_router
 
 logger = logging.getLogger(__name__)
 
@@ -47,9 +49,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=f"{settings.APP_NAME} API",
     version="1.0.0",
-    docs_url="/docs" if settings.DEBUG else None,
-    redoc_url="/redoc" if settings.DEBUG else None,
-    openapi_url="/openapi.json" if settings.DEBUG else None,
+    docs_url="/docs" if settings.debug_enabled else None,
+    redoc_url="/redoc" if settings.debug_enabled else None,
+    openapi_url="/openapi.json" if settings.debug_enabled else None,
     lifespan=lifespan,
 )
 
@@ -71,7 +73,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={
             "success": False,
             "message": "Internal server error",
-            "detail": str(exc) if settings.DEBUG else "Something went wrong",
+            "detail": str(exc) if settings.debug_enabled else "Something went wrong",
         },
     )
 
@@ -81,6 +83,8 @@ app.include_router(auth_router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(prediction_router, prefix="/api/v1", tags=["Prediction"])
 app.include_router(chat_router, prefix="/api/v1", tags=["Chat"])
 app.include_router(orders_router, prefix="/api/v1", tags=["Orders"])
+app.include_router(community_router, prefix="/api/v1", tags=["Community"])
+app.include_router(farms_router, prefix="/api/v1", tags=["Farms"])
 
 
 @app.get("/", tags=["System"])
@@ -108,6 +112,6 @@ if __name__ == "__main__":
         "app.main:app",
         host="0.0.0.0",
         port=settings.APP_PORT,
-        reload=settings.DEBUG,
-        log_level="debug" if settings.DEBUG else "info",
+        reload=settings.debug_enabled,
+        log_level="debug" if settings.debug_enabled else "info",
     )

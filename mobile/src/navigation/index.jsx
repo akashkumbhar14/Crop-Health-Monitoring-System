@@ -21,6 +21,7 @@ import ChatScreen from '../screens/chat/ChatScreen'
 import ProfileScreen from '../screens/profile/ProfileScreen'
 import CommunityScreen from '../screens/community/CommunityScreen'
 import MarketScreen from '../screens/market/MarketScreen'
+import FarmsScreen from '../screens/farms/FarmsScreen'
 
 import 'react-native-gesture-handler'
 
@@ -55,6 +56,7 @@ function AppStack() {
   return (
     <Stack.Navigator>
       <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Farms" component={FarmsScreen} options={{ headerShown: false }} />
       <Stack.Screen
         name="Result"
         component={ResultScreen}

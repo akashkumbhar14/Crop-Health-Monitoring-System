@@ -8,22 +8,8 @@ import {
   RefreshControl, Modal, TextInput, KeyboardAvoidingView
 } from 'react-native'
 import { useAuth } from '../../context/AuthContext'
-import { getMe, clearChatMemory } from '../../services/api'
+import { getMe, clearChatMemory, privateRequest } from '../../services/api'
 import { API } from '../../constants/api'
-
-const getToken = async () => {
-  if (Platform.OS === 'web') return localStorage.getItem('access_token')
-  const AsyncStorage = require('@react-native-async-storage/async-storage').default
-  return AsyncStorage.getItem('access_token')
-}
-
-const authHeaders = async () => {
-  const token = await getToken()
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  }
-}
 
 const CROPS = ['Sugarcane', 'Wheat', 'Rice', 'Tomato', 'Cotton', 'Soybean']
 const cropLabel = value => CROPS.find(crop => crop.toLowerCase() === value?.toLowerCase()) || value
@@ -86,10 +72,8 @@ export default function ProfileScreen({ navigation, route }) {
     }
     setSaving(true)
     try {
-      const headers = await authHeaders()
-      const res = await fetch(`${API.ME}`, {
+      const res = await privateRequest(`${API.ME}`, {
         method: 'PUT',
-        headers,
         body: JSON.stringify({ name: editName.trim(), language: editLanguage }),
       })
       const data = await res.json()
@@ -116,10 +100,8 @@ export default function ProfileScreen({ navigation, route }) {
     }
     setSaving(true)
     try {
-      const headers = await authHeaders()
-      const res = await fetch(`${API.UPDATE_FARM}`, {
+      const res = await privateRequest(`${API.UPDATE_FARM}`, {
         method: 'PUT',
-        headers,
         body: JSON.stringify({
           farm: {
             crop_type: editCropType,
@@ -236,6 +218,7 @@ export default function ProfileScreen({ navigation, route }) {
 
         {/* Quick Links */}
         {[
+          { icon: '🌱', label: 'My Farms', desc: 'Register and view your fields', onPress: () => navigation.navigate('Farms') },
           { icon: '📊', label: 'My Reports', desc: 'View all scan history', onPress: () => navigation.navigate('Predict') },
           { icon: '💬', label: 'Chat History', desc: 'Past AI conversations', onPress: () => navigation.navigate('Chat') },
           { icon: '🧹', label: 'Clear Chat Memory', desc: 'Remove conversation history', onPress: handleClearMemory, danger: true },

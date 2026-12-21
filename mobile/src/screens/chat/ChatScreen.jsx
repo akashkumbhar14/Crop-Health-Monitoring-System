@@ -47,7 +47,9 @@ export default function ChatScreen({ navigation }) {
     try {
       const res = await sendChatMessage(msgText, null, language, sessionId)
       if (res.session_id) setSessionId(res.session_id)
-      const botText = res.message || res.summary || res.follow_up_question || 'I could not process that. Please try again.'
+      const botText = res.message || res.summary || res.follow_up_question ||
+        t(['AI services are disabled in local mode.', 'Advisor unavailable. Try again later.'].includes(res.detail)
+          ? res.detail : 'I could not process that. Please try again.')
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'assistant',

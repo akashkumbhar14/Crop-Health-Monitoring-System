@@ -54,6 +54,7 @@ async def _create_indexes():
     await db.farmers.create_index("phone", unique=True)
     await db.farmers.create_index("created_at")
     await db.farmers.create_index([("farm.location", "2dsphere")])
+    await db.farms.create_index([("farmer_id", 1), ("name_key", 1)], unique=True)
 
     # otp_store — auto-expire after 10 minutes
     await db.otp_store.create_index("phone", unique=True)
@@ -65,6 +66,9 @@ async def _create_indexes():
 
     # disease_detections
     await db.disease_detections.create_index([("farmer_id", 1), ("detected_at", -1)])
+
+    await db.questions.create_index([("status", 1), ("created_at", -1)])
+    await db.questions.create_index([("farmer_id", 1), ("created_at", -1)])
 
     # advisories
     await db.advisories.create_index([("farmer_id", 1), ("created_at", -1)])

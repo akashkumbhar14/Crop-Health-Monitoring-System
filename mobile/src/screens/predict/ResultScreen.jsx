@@ -19,12 +19,27 @@ export default function ResultScreen({ route, navigation }) {
   const percent = String(confidence).includes('%') || raw > 1 ? raw : raw * 100
   const confidenceWidth = Number.isFinite(percent) ? Math.max(0, Math.min(percent, 100)) : 0
 
+  const date = (route.params?.detected_at || new Date().toISOString()).slice(0, 10)
   const handleShare = async () => {
+    const messageText = [
+      'AgroAssist · ' + t('Analysis Result') + ' · ' + date,
+      t(disease?.name || 'Result') + ' · ' + t('AI Confidence') + ' ' + confidence,
+      t(summary || message || ''),
+    ].join('\n')
+    if (Platform.OS === 'web') {
+      const url = URL.createObjectURL(new Blob([messageText], { type: 'text/plain;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'AgroAssist-' + date + '.txt'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return
+    }
     try {
-      await Share.share({
-        message: `AgroAssist · ${t('Analysis Result')}\n${t(disease?.name || 'Result')} · ${t('AI Confidence')} ${confidence}\n${t(summary || message || '')}`,
-      })
-    } catch (e) {}
+      await Share.share({ message: messageText })
+    } catch {
+      notify('Error', 'Request failed. Try again.')
+    }
   }
 
   return (

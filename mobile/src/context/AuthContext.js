@@ -34,24 +34,12 @@ export function AuthProvider({ children }) {
     try {
       const storedToken = await storage.getItem('access_token')
       if (storedToken) {
-        setToken(storedToken)
-        try {
-          const { getMe, refreshSession } = require('../services/api')
-          let data = await getMe()
-          if (!data?.id) {
-            const refreshToken = await storage.getItem('refresh_token')
-            const session = refreshToken && await refreshSession(refreshToken)
-            if (session?.access_token) {
-              await login(session.access_token, session.refresh_token)
-              return
-            }
-          }
-          if (data?.id) {
-            setFarmer(data)
-          } else {
-            await logout()
-          }
-        } catch (e) {
+        const { getMe } = require('../services/api')
+        const data = await getMe()
+        if (data?.id) {
+          setToken(await storage.getItem('access_token'))
+          setFarmer(data)
+        } else {
           await logout()
         }
       }

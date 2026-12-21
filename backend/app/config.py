@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # ── App ───────────────────────────────────────────────────────────────
     APP_NAME: str = "AgroAssist"
-    APP_ENV: str = "development"
+    APP_ENV: Literal["local", "development", "production"] = "local"
     APP_PORT: int = 8000
     DEBUG: bool = True
 
@@ -38,8 +38,13 @@ class Settings(BaseSettings):
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_VERIFY_SERVICE_SID: str = ""
-    OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms"] = "console"
+    OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms"] = "twilio_verify"
     TWILIO_PHONE_NUMBER: str = ""
+
+    COPERNICUS_CLIENT_ID: str = ""
+    COPERNICUS_CLIENT_SECRET: str = ""
+
+    EXPERT_FARMER_IDS: str = ""
 
     # Chat provider
     GROQ_API_KEY: str = ""
@@ -74,7 +79,22 @@ class Settings(BaseSettings):
     MEMORY_TTL_SECONDS: int = 86400            # auto-delete after 24hrs
 
     # ── CORS ──────────────────────────────────────────────────────────────
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8081"
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8081,http://localhost:8083"
+
+    @property
+    def is_local(self) -> bool:
+        return self.APP_ENV == "local"
+
+    @property
+    def otp_provider(self) -> Literal["console", "twilio_verify", "twilio_sms"]:
+        if self.is_local:
+            return "console"
+        # Existing .env files may still contain the old console setting.
+        return "twilio_sms" if self.OTP_PROVIDER == "twilio_sms" else "twilio_verify"
+
+    @property
+    def debug_enabled(self) -> bool:
+        return self.is_local and self.DEBUG
 
     def get_allowed_origins(self) -> List[str]:
         return [origin.strip() for origin in self.ALLOWED_ORIGINS.split(",")]

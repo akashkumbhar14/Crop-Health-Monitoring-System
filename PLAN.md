@@ -2,7 +2,11 @@
 
 Start with one farmer and one sugarcane field. Keep each step independently testable. Use the web preview only for UI checks. Demonstrate monitoring with dated observations and label sample reports.
 
-## Current baseline
+## Delivery status
+
+Field registration, boundary editing, on-demand Sentinel-2 statistics, opt-in decline indicators, CPU screening, private scan history, text report export moderated community questions and the Groq advisor are integrated. See README for configuration and limits. Still pending are expert corrections to scans, stock and dispatch integration, labeled model validation, physical-device and load testing. The remaining table describes the original milestones.
+
+## Original baseline
 
 The mobile and web layouts, language and theme controls, farm editor, weather, checklist and cash-on-delivery checkout exist. The dashboard keeps checks on the device and the last scan in memory. The local demo simulates authentication, scans and chat. The API has separate MongoDB-backed routes for authentication, farm data and orders. The full AI pipeline still needs runtime testing. Community content is sample data.
 

@@ -13,6 +13,25 @@ from app.db.mongodb import get_db
 
 
 class ApiBaselineTests(unittest.TestCase):
+    def test_local_mode_rejects_hosted_ai_requests(self):
+        from app.api.v1.routes.chat import router as chat_router
+        from app.api.v1.routes.predications import router as prediction_router
+
+        app = FastAPI()
+        app.include_router(chat_router)
+        app.include_router(prediction_router)
+        app.dependency_overrides[get_current_farmer] = lambda: {"_id": ObjectId()}
+        with patch("app.config.settings.APP_ENV", "local"), TestClient(app) as client:
+            chat = client.post("/chat/message", json={"message": "Check my crop"})
+            scan = client.post(
+                "/predictions/analyze",
+                files={"file": ("crop.jpg", b"unused", "image/jpeg")},
+                data={"plant_name": "sugarcane"},
+            )
+        for response in (chat, scan):
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.json()["detail"], "AI services are disabled in local mode.")
+
     def test_health(self):
         from app.main import app
 
@@ -21,7 +40,7 @@ class ApiBaselineTests(unittest.TestCase):
             patch("app.main.connect_db", new_callable=AsyncMock) as connect_db,
             patch("app.main.close_db", new_callable=AsyncMock) as close_db,
             patch("app.main.settings.OTP_PROVIDER", "console"),
-            patch("app.main.settings.APP_ENV", "development"),
+            patch("app.main.settings.APP_ENV", "local"),
             patch(
                 "app.memory.conversation_memory.ConversationMemory.ensure_ttl_index",
                 new_callable=AsyncMock,
