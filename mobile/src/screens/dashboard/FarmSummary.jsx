@@ -1,3 +1,4 @@
+import { cropLabel } from '../../constants/crops'
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import FieldLandscape from '../../components/FieldLandscape'
@@ -9,7 +10,7 @@ import { useScan } from '../../context/ScanContext'
 
 export function FarmSummary({ farm, edit, wide }) {
   const { t, locale } = useLanguage()
-  const crop = farm?.crop_type?.trim()
+  const crop = cropLabel(farm?.crop_type)
   const title = crop ? crop.charAt(0).toUpperCase() + crop.slice(1) : 'Add your farm'
   const area = farm?.area_acres
   return (

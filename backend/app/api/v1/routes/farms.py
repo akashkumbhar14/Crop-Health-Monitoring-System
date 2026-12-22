@@ -14,6 +14,8 @@ from pymongo.errors import DuplicateKeyError
 
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
+from app.schemas.farmer_schema import FarmerProfileResponse
+from app.services.farmer_service import FarmerService
 
 router = APIRouter(prefix="/farms")
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
@@ -73,6 +75,11 @@ async def create_farm(payload: CreateFarm, farmer=Depends(get_current_farmer), d
 
 Longitude = Annotated[float, Field(ge=-180, le=180)]
 Latitude = Annotated[float, Field(ge=-80, le=80)]
+
+
+@router.put("/{field_id}/activate", response_model=FarmerProfileResponse)
+async def activate(field_id: str, farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    return await FarmerService(db).select_farm(farmer["_id"], field_id)
 
 
 class Boundary(BaseModel):

@@ -1,4 +1,11 @@
 {
+  "All scans": {"marathi":"सर्व तपासण्या","hindi":"सभी जाँचें"},
+  "Choose a farm": {"marathi": "शेत निवडा", "hindi": "खेत चुनें"},
+  "Active farm": {"marathi": "निवडलेले शेत", "hindi": "चुना हुआ खेत"},
+  "Use this farm": {"marathi": "हे शेत निवडा", "hindi": "यह खेत चुनें"},
+  "Choose a field for your dashboard, weather and daily checks.": {"marathi": "डॅशबोर्ड, हवामान आणि रोजच्या तपासणीसाठी शेत निवडा.", "hindi": "डैशबोर्ड, मौसम और रोज़ की जाँच के लिए खेत चुनें।"},
+  "No location": {"marathi": "ठिकाण निवडलेले नाही", "hindi": "स्थान नहीं चुना गया"},
+  "Map your field for farm weather, or use your current location.": {"marathi": "शेताचे हवामान पाहण्यासाठी सीमा नोंदवा किंवा सध्याचे स्थान वापरा.", "hindi": "खेत का मौसम देखने के लिए सीमा दर्ज करें या अपना मौजूदा स्थान इस्तेमाल करें।"},
   "Preview alert": {"marathi":"सूचनेचा नमुना","hindi":"अलर्ट का नमूना"},
   "Sample only": {"marathi":"फक्त नमुना","hindi":"केवल नमूना"},
   "Last check": {"marathi":"शेवटची तपासणी","hindi":"पिछली जाँच"},

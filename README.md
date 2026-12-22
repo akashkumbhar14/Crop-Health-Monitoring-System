@@ -82,7 +82,9 @@ For native builds, use `npm run android` or `npm run ios` on macOS with the corr
 
 ## Map a field
 
-1. Register a field with its name, crop and area in acres. This list is separate from the original single-farm profile.
+1. Open **My Farms** on the dashboard. Register a field with its name, crop and area in acres or select **Use this farm** on an existing field. The selection persists across logins. A first field on an empty profile is selected automatically.
+
+   Older profile data is retained separately. Selecting a field does not copy soil or irrigation details from an unrelated plot. Use **Profile → Edit** to enter them for the selected field. Daily checks and new scans follow the selected field. Older unassigned scans remain under **All scans**. Weather uses a point inside the mapped field. Until a boundary exists, device weather is optional.
 2. Select **Map field**. Search for a village or town, optionally adding a district or state after a comma. You can also enter decimal latitude and longitude or use GPS.
 3. Select a search result and zoom in. Drag or tap to position the red target, then press **Add corner**. Repeat around the perimeter in order. Alternatively paste one latitude, longitude pair per line.
 4. Select **Find corners** to review the outline. Enable **Show NDVI decline alerts** if desired, then **Save boundary**.

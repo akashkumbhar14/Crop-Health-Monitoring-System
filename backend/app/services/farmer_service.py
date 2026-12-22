@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
 from bson import ObjectId
+from shapely.geometry import Polygon
 from pymongo import ReturnDocument
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from fastapi import HTTPException, status
@@ -36,6 +37,59 @@ class FarmerService:
         if not ObjectId.is_valid(farmer_id):
             return None
         return _serialize_farmer(await self.col.find_one({"_id": ObjectId(farmer_id)}))
+
+    async def profile(self, farmer: dict) -> dict:
+        """Resolve the selected field without copying its data into the farmer record."""
+        field_id = farmer.get("active_farm_id")
+        if not field_id:
+            return farmer
+        field = await self.db.farms.find_one({
+            "_id": ObjectId(field_id), "farmer_id": ObjectId(farmer["id"])
+        })
+        if not field:
+            raise HTTPException(409, "Select an available farm.")
+        details = {key: field.get(key) for key in (
+            "name", "area_acres", "crop_type", "soil_type", "irrigation_type",
+            "planting_date", "mapped_acres"
+        )}
+        if field.get("boundary"):
+            point = Polygon(field["boundary"]).representative_point()
+            details["location"] = {"type": "Point", "coordinates": [point.x, point.y]}
+        details["alerts"] = field.get("alerts", False)
+        details["readings"] = field.get("readings", [])[:2]
+        return {**farmer, "active_farm_id": str(field_id), "farm": details}
+
+    async def select_farm(self, owner: ObjectId, field_id: str) -> dict:
+        if not ObjectId.is_valid(field_id) or not await self.db.farms.find_one(
+            {"_id": ObjectId(field_id), "farmer_id": owner}, {"_id": 1}
+        ):
+            raise HTTPException(404, "Field not found")
+        selected = await self._update({"_id": owner}, {"$set": {
+            "active_farm_id": ObjectId(field_id), "updated_at": datetime.now(timezone.utc)
+        }})
+        return await self.profile(selected)
+
+    async def edit_selected(self, owner: ObjectId, data: UpdateFarmRequest) -> dict:
+        if not data.active_farm_id or not ObjectId.is_valid(data.active_farm_id):
+            raise HTTPException(409, "Reload the current farm.")
+        current = await self.col.find_one({"_id": owner, "active_farm_id": ObjectId(data.active_farm_id)})
+        if not current:
+            raise HTTPException(409, "Reload the current farm.")
+        fields = data.farm.model_dump(exclude_unset=True) if data.farm else {}
+        if not fields or "location" in fields:
+            raise HTTPException(422, "Use the map to change a field location.")
+        if "crop_type" in fields:
+            crop = (fields["crop_type"] or "").strip()
+            if not 2 <= len(crop) <= 80:
+                raise HTTPException(422, "Invalid crop name.")
+            fields["crop_type"] = crop
+        if "area_acres" in fields and not 0 < (fields["area_acres"] or 0) < float("inf"):
+            raise HTTPException(422, "Enter a positive area.")
+        result = await self.db.farms.update_one(
+            {"_id": current["active_farm_id"], "farmer_id": owner}, {"$set": fields})
+        if not result.matched_count:
+            raise HTTPException(404, "Field not found")
+        return await self.profile(_serialize_farmer(current))
 
     async def create_farmer(self, phone: str) -> dict:
         """
@@ -86,7 +140,7 @@ class FarmerService:
 
     async def update_farm(self, farmer_id: str, data: UpdateFarmRequest) -> dict:
         """Merge a partial farm update, including for older accounts with a null farm."""
-        fields = data.model_dump(exclude_none=True, exclude={"farm"})
+        fields = data.model_dump(exclude_none=True, exclude={"farm", "active_farm_id"})
         fields["updated_at"] = datetime.now(timezone.utc)
         assignments = {name: {"$literal": value} for name, value in fields.items()}
         if data.farm is not None:

@@ -98,15 +98,7 @@ async def complete_profile(
         raise HTTPException(status_code=403, detail="Profile phone does not match your account.")
     updated = await FarmerService(db).complete_profile(str(farmer["_id"]), request)
 
-    return FarmerProfileResponse(
-        id=updated["id"],
-        name=updated.get("name"),
-        phone=updated["phone"],
-        language=updated.get("language", "english"),
-        farm=updated.get("farm"),
-        created_at=updated["created_at"],
-        is_profile_complete=updated.get("is_profile_complete", False),
-    )
+    return await FarmerService(db).profile(updated)
 
 
 @router.post(
@@ -160,15 +152,7 @@ async def get_my_profile(
             detail="Farmer profile not found.",
         )
 
-    return FarmerProfileResponse(
-        id=fetched["id"],
-        name=fetched.get("name"),
-        phone=fetched["phone"],
-        language=fetched.get("language", "english"),
-        farm=fetched.get("farm"),
-        created_at=fetched["created_at"],
-        is_profile_complete=fetched.get("is_profile_complete", False),
-    )
+    return await FarmerService(db).profile(fetched)
 
 
 @router.put(
@@ -182,17 +166,11 @@ async def update_farm(
     db=Depends(get_db),
 ):
     service = FarmerService(db)
+    if farmer.get("active_farm_id") or request.active_farm_id:
+        return await service.edit_selected(farmer["_id"], request)
     updated = await service.update_farm(str(farmer["_id"]), request)
 
-    return FarmerProfileResponse(
-        id=updated["id"],
-        name=updated.get("name"),
-        phone=updated["phone"],
-        language=updated.get("language", "english"),
-        farm=updated.get("farm"),
-        created_at=updated["created_at"],
-        is_profile_complete=updated.get("is_profile_complete", False),
-    )
+    return await FarmerService(db).profile(updated)
 
 @router.put("/me", response_model=FarmerProfileResponse)
 async def update_profile(
@@ -201,4 +179,5 @@ async def update_profile(
     farmer=Depends(get_current_farmer),
 ):
     """Update the authenticated farmer's name and language."""
-    return await FarmerService(db).update_profile(str(farmer["_id"]), request)
+    service = FarmerService(db)
+    return await service.profile(await service.update_profile(str(farmer["_id"]), request))

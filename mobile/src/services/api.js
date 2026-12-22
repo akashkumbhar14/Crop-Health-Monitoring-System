@@ -15,6 +15,12 @@ export async function farms(draft) {
   return response.json()
 }
 
+export async function activateFarm(id) {
+  const response = await privateRequest(BASE_URL + '/api/v1/farms/' + id + '/activate', { method: 'PUT' })
+  if (!response.ok) throw new Error('Could not select farm')
+  return response.json()
+}
+
 export async function updateField(id, boundary) {
   const action = boundary ? 'boundary' : 'monitor'
   const response = await privateRequest(BASE_URL + '/api/v1/farms/' + id + '/' + action, {
@@ -89,13 +95,13 @@ export const getMe = async (accessToken) => {
   return res.json()
 }
 
-export async function scanHistory() {
-  const response = await privateRequest(BASE_URL + '/api/v1/predictions/history')
+export async function scanHistory(activeOnly = false) {
+  const response = await privateRequest(BASE_URL + '/api/v1/predictions/history?active_only=' + activeOnly)
   if (!response.ok) throw new Error('History unavailable')
   return response.json()
 }
 
-export const predictDisease = async (imageUri, plantName, userQuery, language, webFile) => {
+export const predictDisease = async (imageUri, plantName, userQuery, language, webFile, farmId) => {
   const formData = new FormData()
   if (Platform.OS === 'web') {
     const file = webFile || await (await fetch(imageUri)).blob()
@@ -103,6 +109,7 @@ export const predictDisease = async (imageUri, plantName, userQuery, language, w
   } else {
     formData.append('file', { uri: imageUri, type: 'image/jpeg', name: 'crop.jpg' })
   }
+  if (farmId) formData.append('farm_id', farmId)
   formData.append('plant_name', plantName)
   formData.append('user_query', userQuery || 'Analyze this crop image')
   formData.append('language', language || 'english')

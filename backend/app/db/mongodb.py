@@ -70,6 +70,8 @@ async def _create_indexes():
     await db.questions.create_index([("status", 1), ("created_at", -1)])
     await db.questions.create_index([("farmer_id", 1), ("created_at", -1)])
 
+    await db.disease_detections.create_index([("farmer_id", 1), ("farm_id", 1), ("detected_at", -1)])
+
     # advisories
     await db.advisories.create_index([("farmer_id", 1), ("created_at", -1)])
 

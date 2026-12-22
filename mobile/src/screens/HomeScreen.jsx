@@ -65,7 +65,8 @@ export default function HomeScreen({ navigation }) {
   const first = farmer?.name?.trim().split(/\s+/)[0] || t('Farmer')
   const wide = (width >= 900 ? width - 226 : width) >= 736 * fontScale
   const date = now.toDateString()
-  const dashboard = useDashboard(farmer?.farm, date)
+  const fieldKey = farmer.active_farm_id ? farmer.id + ':' + farmer.active_farm_id : farmer.id
+  const dashboard = useDashboard(farmer?.farm, date, fieldKey)
   const { news, weather, alerts } = dashboard
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000)
@@ -99,15 +100,23 @@ export default function HomeScreen({ navigation }) {
         </Pressable>
       </View>
 
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Farms')}
+        style={[s.row, { padding: 14, borderRadius: 14, backgroundColor: colors.backgroundCard }]}>
+        <Text style={[TYPE.label, s.grow, { color: colors.textPrimary }]}>
+          {farmer.farm?.name || t('Choose a farm')}
+        </Text>
+        <Text style={[TYPE.label, { color: colors.primary }]}>{t('My Farms')} ›</Text>
+      </Pressable>
+
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
-          <FarmSummary farm={farmer?.farm} wide={wide} edit={() => navigation.navigate('Profile', { editFarm: true })} />
+          <FarmSummary farm={farmer?.farm} wide={wide} edit={() => farmer.active_farm_id ? navigation.navigate('Profile', { editFarm: true }) : navigation.navigate('Farms')} />
         </View>
         <View style={wide && s.right}><WeatherCard dashboard={dashboard} /></View>
       </View>
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
-          <FieldChecks key={date} date={date} owner={farmer?.id} alerts={alerts} />
+          <FieldChecks key={fieldKey + date} date={date} owner={fieldKey} alerts={alerts} />
         </View>
         <View style={wide && s.right}><CropCheck navigation={navigation} /></View>
       </View>

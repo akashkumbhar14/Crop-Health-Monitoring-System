@@ -73,6 +73,7 @@ class UpdateProfileRequest(BaseModel):
 
 
 class UpdateFarmRequest(UpdateProfileRequest):
+    active_farm_id: str | None = None
     farm: Optional[FarmDetails] = None
 
 
@@ -94,12 +95,20 @@ class TokenResponse(BaseModel):
     )
 
 
+class DashboardFarm(FarmDetails):
+    name: str | None = None
+    mapped_acres: float | None = None
+    alerts: bool = False
+    readings: list[dict] = Field(default_factory=list)
+
+
 class FarmerProfileResponse(BaseModel):
+    active_farm_id: str | None = None
     id: str
     name: Optional[str] = None
     phone: str
     language: str = "english"
-    farm: Optional[FarmDetails] = None
+    farm: Optional[DashboardFarm] = None
     created_at: datetime
     is_profile_complete: bool = False
 

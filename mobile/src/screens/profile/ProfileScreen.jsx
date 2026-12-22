@@ -11,8 +11,7 @@ import { useAuth } from '../../context/AuthContext'
 import { getMe, clearChatMemory, privateRequest } from '../../services/api'
 import { API } from '../../constants/api'
 
-const CROPS = ['Sugarcane', 'Wheat', 'Rice', 'Tomato', 'Cotton', 'Soybean']
-const cropLabel = value => CROPS.find(crop => crop.toLowerCase() === value?.toLowerCase()) || value
+import { CROPS, cropLabel } from '../../constants/crops'
 const SOIL_TYPES = ['Black Soil', 'Red Soil', 'Sandy Soil', 'Clay Soil', 'Loamy Soil']
 
 export default function ProfileScreen({ navigation, route }) {
@@ -94,7 +93,7 @@ export default function ProfileScreen({ navigation, route }) {
   const handleSaveFarm = async () => {
     const input = editAreaAcres.trim().replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
     const area = input ? Number(input) : null
-    if (input && (!Number.isFinite(area) || area <= 0)) {
+    if ((input || farmer.active_farm_id) && (!Number.isFinite(area) || area <= 0)) {
       notify('Error', 'Enter a positive farm area.')
       return
     }
@@ -103,6 +102,7 @@ export default function ProfileScreen({ navigation, route }) {
       const res = await privateRequest(`${API.UPDATE_FARM}`, {
         method: 'PUT',
         body: JSON.stringify({
+          active_farm_id: farmer.active_farm_id,
           farm: {
             crop_type: editCropType,
             area_acres: area,
@@ -114,7 +114,7 @@ export default function ProfileScreen({ navigation, route }) {
       const data = await res.json()
       
       if (res.ok && data?.id && data.farm) {
-        updateFarmer({ farm: data.farm })
+        updateFarmer(data)
         setFarmModal(false)
         notify('Success', 'Farm details updated!')
       } else {
@@ -195,13 +195,13 @@ export default function ProfileScreen({ navigation, route }) {
         {/* Farm Details */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>{t("Farm Details")}</Text>
-            <TouchableOpacity onPress={openFarm} style={styles.editBtn}>
-              <Text style={styles.editBtnText}>{t("✏️ Edit")}</Text>
+            <Text style={styles.sectionTitle}>{d.farm?.name || t("Farm Details")}</Text>
+            <TouchableOpacity onPress={d.active_farm_id ? openFarm : () => navigation.navigate('Farms')} style={styles.editBtn}>
+              <Text style={styles.editBtnText}>{d.active_farm_id ? t("✏️ Edit") : t('My Farms')}</Text>
             </TouchableOpacity>
           </View>
           {[
-            { icon: '📐', label: 'Total Farm Size', value: d?.farm?.area_acres ? `${d.farm.area_acres} ${t('acres')}` : 'Not set' },
+            { icon: '📐', label: 'Farm Area (acres)', value: d?.farm?.area_acres ? `${d.farm.area_acres} ${t(d.farm.area_acres === 1 ? 'acre' : 'acres')}` : 'Not set' },
             { icon: '💧', label: 'Irrigation Type', value: d?.farm?.irrigation_type || 'Not set' },
             { icon: '🌍', label: 'Soil Type', value: d?.farm?.soil_type || 'Not set' },
             { icon: '🌱', label: 'Crop Type', value: cropLabel(d?.farm?.crop_type) || 'Not set' },

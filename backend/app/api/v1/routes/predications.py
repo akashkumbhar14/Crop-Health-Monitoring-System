@@ -40,10 +40,14 @@ async def analyze_crop(
     plant_name: str = Form(...),
     user_query: str = Form(default="Analyze this crop image", max_length=1500),
     language: str = Form(default="english"),
+    farm_id: str | None = Form(default=None),
     farmer=Depends(get_current_farmer),
 ):
     if settings.is_local:
         raise HTTPException(503, "AI services are disabled in local mode.")
+    selected = farmer.get("active_farm_id")
+    if farm_id and farm_id != str(selected):
+        raise HTTPException(409, "Reload the current farm.")
     raw = await file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES or plant_name.lower().strip() != "sugarcane":
         raise HTTPException(422, INVALID)
@@ -59,16 +63,19 @@ async def analyze_crop(
         "summary": summary or "Preliminary result. Confirm with a crop expert before treatment.",
     }
     await get_db().disease_detections.insert_one({
-        "farmer_id": farmer["_id"], "detected_at": datetime.now(timezone.utc),
+        "farm_id": selected, "farmer_id": farmer["_id"], "detected_at": datetime.now(timezone.utc),
         "result": result, "language": language,
     })
     return result
 
 
 @router.get("/predictions/history")
-async def history(farmer=Depends(get_current_farmer), db=Depends(get_db)):
+async def history(active_only: bool = False, farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    query = {"farmer_id": farmer["_id"], "result.disease.name": {"$exists": True}}
+    if active_only:
+        query["farm_id"] = farmer.get("active_farm_id")
     records = db.disease_detections.find(
-        {"farmer_id": farmer["_id"], "result.disease.name": {"$exists": True}},
+        query,
         {"_id": 0, "detected_at": 1, "result": 1, "language": 1},
     ).sort("detected_at", -1).limit(30)
     return [record async for record in records]

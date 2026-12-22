@@ -28,10 +28,11 @@ export default function WeatherCard({ dashboard }) {
         <Text style={[TYPE.heading, ink]}>{t('Weather')}</Text>
         <View style={s.location}>
           <Icon name="pin" color={colors.textMuted} size={15} />
-          <Text style={[TYPE.caption, muted, s.shrink]}>{t(point.source)}</Text>
+          <Text style={[TYPE.caption, muted, s.shrink]}>{point ? t(point.source) : t('No location')}</Text>
         </View>
       </View>
-      {weather.loading ? <ActivityIndicator style={s.loading} color={colors.primary} /> :
+      {!point ? <Text style={[TYPE.body, muted, { paddingVertical: 18 }]}>{t('Map your field for farm weather, or use your current location.')}</Text> :
+        weather.loading ? <ActivityIndicator style={s.loading} color={colors.primary} /> :
         !data ? <StatusPanel message={t('Weather update failed')} onRetry={weather.retry} /> :
         <>
           <View style={s.row}>

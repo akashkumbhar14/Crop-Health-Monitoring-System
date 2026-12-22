@@ -1,3 +1,4 @@
+import { useAuth } from '../../context/AuthContext'
 import { useScan } from '../../context/ScanContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -25,6 +26,11 @@ const LANGUAGES = [
 ]
 
 export default function PredictScreen({ navigation }) {
+  const { farmer } = useAuth()
+  return <FieldScan key={farmer.active_farm_id || 'original'} farmer={farmer} navigation={navigation} />
+}
+
+function FieldScan({ farmer, navigation }) {
   const { setLatest } = useScan()
   const { language: preferred } = useLanguage()
   const [language, setLanguage] = useState(preferred)
@@ -59,7 +65,7 @@ export default function PredictScreen({ navigation }) {
     }
     setLoading(true)
     try {
-      const res = await predictDisease(image.uri, plant, query || 'Analyze this crop image', language, image.file)
+      const res = await predictDisease(image.uri, plant, query || 'Analyze this crop image', language, image.file, farmer.active_farm_id)
       if (res.success === true) {
         setHistory(null)
         const report = { result: res, imageUri: image.uri, language }
@@ -148,6 +154,7 @@ export default function PredictScreen({ navigation }) {
           )}
         </View>
 
+        {farmer.active_farm_id && <Text style={styles.sectionLabel}>{t('Active farm')} · {farmer.farm.name}</Text>}
         {/* Crop Type */}
         <Text style={styles.sectionLabel}>{t("Identify Crop Type")}</Text>
         <View style={styles.cropRow}>
@@ -202,7 +209,11 @@ export default function PredictScreen({ navigation }) {
           )}
         </TouchableOpacity>
 
-        <Button title={t('Scan history')} variant="outline" onPress={async () => {
+        {farmer.active_farm_id && <Button title={farmer.farm.name + ' · ' + t('Scan history')} onPress={async () => {
+          try { setHistory(await scanHistory(true)) }
+          catch { notify('Error', 'Request failed. Try again.') }
+        }} />}
+        <Button title={t('All scans')} variant="outline" onPress={async () => {
           try { setHistory(await scanHistory()) }
           catch { notify('Error', 'Request failed. Try again.') }
         }} />

@@ -1,3 +1,4 @@
+import { cropLabel } from '../../constants/crops'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -7,13 +8,17 @@ import Card from '../../components/Card'
 import Input from '../../components/Input'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
-import { farms } from '../../services/api'
+import { useAuth } from '../../context/AuthContext'
+import { activateFarm, farms, getMe } from '../../services/api'
 
 const initial = { name: '', crop_type: '', area_acres: '' }
 
 export default function FarmsScreen({ navigation }) {
   const { t, locale } = useLanguage()
   const { colors } = useTheme()
+  const { farmer, updateFarmer } = useAuth()
+  const [selecting, setSelecting] = useState(null)
+  const [selectionError, setSelectionError] = useState(false)
   const [fields, setFields] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [draft, setDraft] = useState(initial)
@@ -31,10 +36,36 @@ export default function FarmsScreen({ navigation }) {
 
   useEffect(() => { load() }, [])
 
+  async function selectField(id) {
+    if (selecting) return
+    setSelecting(id)
+    setSelectionError(false)
+    try {
+      updateFarmer(await activateFarm(id))
+    } catch {
+      setSelectionError(true)
+    } finally {
+      setSelecting(null)
+    }
+  }
+
+  async function syncField(updated) {
+    setFields(list => list.map(item => item.id === updated.id ? updated : item))
+    if (updated.id === farmer.active_farm_id) {
+      try {
+        const profile = await getMe()
+        if (!profile?.id) throw Error()
+        updateFarmer(profile)
+      } catch {
+        setSelectionError(true)
+      }
+    }
+  }
+
   async function save() {
     if (saving) return
     const name = draft.name.trim()
-    const crop = draft.crop_type.trim()
+    const crop = cropLabel(draft.crop_type)
     const area = Number(draft.area_acres.trim().replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966)).replace(',', '.'))
     if (name.length < 2 || name.length > 80 || crop.length < 2 || crop.length > 80 || !Number.isFinite(area) || area <= 0) {
       setError('Enter a name, crop and positive area.')
@@ -46,6 +77,7 @@ export default function FarmsScreen({ navigation }) {
       const farm = await farms({ name, crop_type: crop, area_acres: area })
       setFields(previous => [...previous, farm].sort((a, b) => a.name.localeCompare(b.name, locale)))
       setDraft(initial)
+      if (!farmer.active_farm_id && !fields.length && !farmer.farm) await selectField(farm.id)
     } catch (failure) {
       setError(failure.status === 409 ? 'A farm with this name already exists.' : 'Failed to save farm.')
     } finally {
@@ -63,12 +95,21 @@ export default function FarmsScreen({ navigation }) {
         ) : (
           <>
             {fields.length === 0 && <Text style={{ color: colors.textMuted }}>{t('No registered fields yet.')}</Text>}
+            {!!fields.length && <Text style={{ color: colors.textSecondary }}>{t('Choose a field for your dashboard, weather and daily checks.')}</Text>}
+            {selectionError && <Text accessibilityRole="alert" style={{ color: colors.error }}>{t('Request failed. Try again.')}</Text>}
             {fields.map(farm => (
               <Card key={farm.id}>
                 <Text style={[styles.subtitle, { color: colors.textPrimary }]}>{farm.name}</Text>
-                <Text style={{ color: colors.textSecondary }}>{t(farm.crop_type)} · {farm.area_acres.toLocaleString(locale)} {t('acres')}</Text>
-                <FieldMonitor farm={farm} onChange={updated =>
-                  setFields(list => list.map(item => item.id === updated.id ? updated : item))} />
+                <Text style={{ color: colors.textSecondary }}>{t(cropLabel(farm.crop_type))} · {farm.area_acres.toLocaleString(locale)} {t(farm.area_acres === 1 ? 'acre' : 'acres')}</Text>
+                {farmer.active_farm_id === farm.id ? (
+                  <Text accessibilityLiveRegion="polite" style={{ color: colors.primary, marginTop: 12, fontWeight: '700' }}>
+                    ✓ {t('Active farm')}
+                  </Text>
+                ) : (
+                  <Button title={t('Use this farm')} style={{ marginTop: 12 }}
+                    loading={selecting === farm.id} disabled={!!selecting || saving} onPress={() => selectField(farm.id)} />
+                )}
+                <FieldMonitor farm={farm} onChange={syncField} />
               </Card>
             ))}
             <Card>
