@@ -71,6 +71,12 @@ function FieldScan({ farmer, navigation }) {
         const report = { result: res, imageUri: image.uri, language }
         if (res.disease?.name) setLatest({ report, at: Date.now() })
         navigation.navigate('Result', report)
+      } else if (res.reason === 'uncertain') {
+        notify('Inconclusive scan', [
+          t(res.message),
+          t('Model score') + ' ' + (res.confidence * 100).toFixed(1) + '% / ' + t('Required') + ' ' + (res.threshold * 100).toFixed(1) + '%',
+          t('Only healthy sugarcane, red rot and red rust are supported. Ask an expert if symptoms persist.'),
+        ].join('\n'))
       } else {
         notify('Analysis Failed', res.message || (typeof res.detail === 'string'
           ? res.detail : 'Please try again with a clearer image'))

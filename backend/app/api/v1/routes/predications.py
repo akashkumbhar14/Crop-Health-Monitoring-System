@@ -54,7 +54,9 @@ async def analyze_crop(
     prediction = await run_in_threadpool(classify, raw)
     confidence = prediction["confidence"]
     if not settings.ML_CONFIDENCE_THRESHOLD <= confidence <= 1:
-        return {"success": False, "message": "Low confidence. Retake the photo in daylight."}
+        return {"success": False, "reason": "uncertain", "confidence": confidence,
+                "threshold": settings.ML_CONFIDENCE_THRESHOLD,
+                "message": "The model could not identify a reliable match."}
     name = prediction["disease"]
     summary = await advise(user_query, language, f"Preliminary sugarcane screening: {name}")
     result = {

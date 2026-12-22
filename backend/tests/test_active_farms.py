@@ -110,3 +110,23 @@ class ActiveFarmTests(unittest.TestCase):
         self.assertEqual([item["result"]["disease"]["name"] for item in selected], ["West"])
         history = self.client.get("/predictions/history").json()
         self.assertEqual({item["result"]["disease"]["name"] for item in history}, {"West", "East", "Old"})
+
+    def test_preview_checks_owner_and_does_not_save_a_boundary(self):
+        from unittest.mock import patch
+
+        payload = {"longitude": 74, "latitude": 17}
+        with (patch("app.api.v1.routes.farms.settings") as settings,
+              patch("app.api.v1.routes.farms.satellite_image", return_value=b"sample") as fetch):
+            settings.is_local = False
+            foreign = self.db.farms.insert_one({"farmer_id": ObjectId()}).inserted_id
+            self.assertEqual(self.client.post(f"/farms/{foreign}/imagery", json=payload).status_code, 404)
+            settings.is_local = True
+            url = f"/farms/{self.east}/imagery"
+            self.assertEqual(self.client.post(url, json=payload).status_code, 503)
+            fetch.assert_not_awaited()
+            settings.is_local = False
+            result = self.client.post(url, json=payload)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["span"], 4096)
+            fetch.assert_awaited_once_with(74, 17, False)
+            self.assertNotIn("boundary", self.db.farms.find_one({"_id": self.east}))

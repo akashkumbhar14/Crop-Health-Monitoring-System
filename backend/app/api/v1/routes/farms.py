@@ -1,3 +1,4 @@
+from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
@@ -6,7 +7,7 @@ from bson import ObjectId
 from pymongo import ReturnDocument
 
 from app.config import settings
-from app.services.monitoring import area_acres, fetch_observations
+from app.services.monitoring import area_acres, fetch_observations, satellite_image
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -139,3 +140,22 @@ async def monitor(field_id: str, farmer=Depends(get_current_farmer), db=Depends(
     if not updated:
         raise HTTPException(409, "Field changed during monitoring")
     return farm_response(updated)
+
+
+class PreviewCenter(BaseModel):
+    vegetation: bool = False
+    longitude: Longitude
+    latitude: Latitude
+
+
+@router.post("/{field_id}/imagery")
+async def imagery(field_id: str, center: PreviewCenter, farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    if not await db.farms.find_one(owned_field(field_id, farmer), {"_id": 1}):
+        raise HTTPException(404, "Field not found")
+    if settings.is_local or not (settings.COPERNICUS_CLIENT_ID and settings.COPERNICUS_CLIENT_SECRET):
+        raise HTTPException(503, "Satellite service disabled")
+    try:
+        image = await satellite_image(center.longitude, center.latitude, center.vegetation)
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        raise HTTPException(502, "Satellite service unavailable") from exc
+    return {"uri": "data:image/png;base64," + b64encode(image).decode("ascii"), "span": 4096}

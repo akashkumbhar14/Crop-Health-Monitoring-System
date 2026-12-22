@@ -2,7 +2,8 @@ import os
 import logging
 import numpy as np
 from app.ai.ml.cpu_model import CpuDenseNet
-from PIL import Image
+from PIL import Image, ImageOps
+from app.ai.ml.preprocessing import normalize_input
 from scipy.signal import convolve2d
 from skimage.color import rgb2yuv, yuv2rgb
 from app.config import settings
@@ -35,10 +36,11 @@ def _sharpen_image(image: np.ndarray) -> np.ndarray:
 def _preprocess_image(image_path: str) -> np.ndarray:
     """Load, resize, sharpen, normalize — matches trainer pipeline exactly."""
     with Image.open(image_path) as source:
-        img = source.convert("RGB").resize((settings.ML_IMAGE_SIZE, settings.ML_IMAGE_SIZE))
-    # skimage converts uint8 RGB to unit range before the trainer's final division.
+        img = ImageOps.exif_transpose(source).convert("RGB").resize((settings.ML_IMAGE_SIZE, settings.ML_IMAGE_SIZE))
+    # Keep preprocessing paired with the saved training weights.
     sharpened = _sharpen_image(np.asarray(img))
-    return np.expand_dims((sharpened / 255.0).astype(np.float32), axis=0)
+    mode = "densenet" if os.path.basename(settings.ML_MODEL_PATH) == "DenseNet201_v2.h5" else "legacy"
+    return np.expand_dims(normalize_input(sharpened, mode), axis=0)
 
 
 class SugarcanePredictor:

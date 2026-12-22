@@ -32,3 +32,18 @@ test('fit zoom adapts to the plot size and supports a single pin', () => {
   assert.equal(fieldZoom([[74, 17]]), 19)
   assert.ok(fieldZoom([[74, 17], [74.02, 17.02]]) < fieldZoom([[74, 17], [74.001, 17.001]]))
 })
+
+import { acres, closestPin } from '../src/screens/farms/corners.js'
+
+test('live area matches backend approximation, independent of winding', () => {
+  const ring = [[74, 17], [74.001, 17], [74.001, 17.001], [74, 17.001]]
+  assert.equal(acres(ring).toFixed(3), '2.928')
+  assert.equal(acres([ring[0], ...ring.slice(1).reverse()]).toFixed(3), '2.928')
+  assert.equal(acres(ring.slice(0, 2)), 0)
+})
+
+test('dragging grabs only the nearest pin within reach', () => {
+  const pins = [[10, 10], [22, 10]]
+  assert.equal(closestPin(pins, 20, 11), 1)
+  assert.equal(closestPin(pins, 100, 100), -1)
+})

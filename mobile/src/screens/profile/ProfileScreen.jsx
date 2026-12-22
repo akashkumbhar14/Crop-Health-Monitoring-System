@@ -1,10 +1,9 @@
-import { LANGUAGES, useLanguage } from '../../context/LanguageContext'
-import { useTheme } from '../../context/ThemeContext'
+import { useLanguage } from '../../context/LanguageContext'
 import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useEffect } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, Switch, Platform, ActivityIndicator,
+  Alert, Platform, ActivityIndicator,
   RefreshControl, Modal, TextInput, KeyboardAvoidingView
 } from 'react-native'
 import { useAuth } from '../../context/AuthContext'
@@ -15,18 +14,16 @@ import { CROPS, cropLabel } from '../../constants/crops'
 const SOIL_TYPES = ['Black Soil', 'Red Soil', 'Sandy Soil', 'Clay Soil', 'Loamy Soil']
 
 export default function ProfileScreen({ navigation, route }) {
-  const { t, notify, language, locale, changeLanguage, changing } = useLanguage()
+  const { t, notify, locale } = useLanguage()
   const styles = useThemedStyles(baseStyles)
   const { farmer, logout, updateFarmer } = useAuth()
   const [refreshing, setRefreshing] = useState(false)
-  const { dark: darkMode, setDarkMode } = useTheme()
   const [editModal, setEditModal] = useState(false)
   const [farmModal, setFarmModal] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // Edit profile fields
   const [editName, setEditName] = useState('')
-  const [editLanguage, setEditLanguage] = useState('english')
 
   // Farm fields
   const [editCropType, setEditCropType] = useState('')
@@ -73,13 +70,13 @@ export default function ProfileScreen({ navigation, route }) {
     try {
       const res = await privateRequest(`${API.ME}`, {
         method: 'PUT',
-        body: JSON.stringify({ name: editName.trim(), language: editLanguage }),
+        body: JSON.stringify({ name: editName.trim() }),
       })
       const data = await res.json()
       if (data?.id) {
         updateFarmer(data)
         setEditModal(false)
-        notify('Success', 'Profile updated successfully!', undefined, editLanguage)
+        notify('Success', 'Profile updated successfully!')
       } else {
         notify('Error', 'Failed to update profile')
       }
@@ -151,12 +148,6 @@ export default function ProfileScreen({ navigation, route }) {
     ])
   }
 
-  const getLanguageLabel = (lang) => {
-    if (lang === 'marathi') return '🇮🇳 मराठी'
-    if (lang === 'hindi') return '🇮🇳 हिंदी'
-    return '🌐 English'
-  }
-
   return (
     <View style={styles.root}>
       <ScrollView
@@ -187,7 +178,7 @@ export default function ProfileScreen({ navigation, route }) {
               <Text style={styles.verifiedBadgeText}>{t("✓ Farmer Verified")}</Text>
             </View>
           )}
-          <TouchableOpacity style={styles.editProfileBtn} onPress={() => { setEditName(d?.name || ''); setEditLanguage(language); setEditModal(true) }}>
+          <TouchableOpacity style={styles.editProfileBtn} onPress={() => { setEditName(d?.name || ''); setEditModal(true) }}>
             <Text style={styles.editProfileBtnText}>{t("✏️  Edit Profile")}</Text>
           </TouchableOpacity>
         </View>
@@ -234,53 +225,6 @@ export default function ProfileScreen({ navigation, route }) {
             <Text style={styles.quickLinkArrow}>›</Text>
           </TouchableOpacity>
         ))}
-
-        {/* Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("Settings")}</Text>
-          <View style={styles.settingRow}>
-            <View style={styles.settingLeft}>
-              <View style={styles.settingIconCircle}>
-                <Text style={styles.settingIcon}>🌐</Text>
-              </View>
-              <View>
-                <Text style={styles.settingLabel}>{t("Language")}</Text>
-                <Text style={styles.settingDesc}>{getLanguageLabel(language)}</Text>
-              </View>
-            </View>
-            {(saving || changing) && <ActivityIndicator />}
-          </View>
-          <View style={[styles.langBtnRow, { flexWrap: 'wrap', paddingVertical: 12 }]}>
-            {LANGUAGES.map(option => (
-              <TouchableOpacity key={option.value}
-                accessibilityRole="button" accessibilityState={{ selected: language === option.value }}
-                disabled={changing || saving}
-                onPress={() => changeLanguage(option.value).catch(() => notify('Error', 'Failed to update profile'))}
-                style={[styles.langOptionBtn, language === option.value && styles.langOptionBtnActive]}>
-                <Text style={[styles.langOptionText, language === option.value && styles.langOptionTextActive]}>
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
-            <View style={styles.settingLeft}>
-              <View style={styles.settingIconCircle}>
-                <Text style={styles.settingIcon}>🌙</Text>
-              </View>
-              <View>
-                <Text style={styles.settingLabel}>{t("Dark Mode")}</Text>
-                <Text style={styles.settingDesc}>{t("Use dark appearance")}</Text>
-              </View>
-            </View>
-            <Switch
-              value={darkMode}
-              onValueChange={setDarkMode}
-              trackColor={{ false: '#D0E8CC', true: '#2E6B2E' }}
-              thumbColor="#fff"
-            />
-          </View>
-        </View>
 
         {/* App Info */}
         <View style={styles.section}>
@@ -329,21 +273,6 @@ export default function ProfileScreen({ navigation, route }) {
               style={styles.fieldInput}
               autoCapitalize="words"
             />
-
-            <Text style={styles.fieldLabel}>{t("Language")}</Text>
-            <View style={styles.langBtnRow}>
-              {LANGUAGES.map(lang => (
-                <TouchableOpacity
-                  key={lang.value}
-                  onPress={() => editLanguage !== lang.value && setEditLanguage(lang.value)}
-                  style={[styles.langOptionBtn, editLanguage === lang.value && styles.langOptionBtnActive]}
-                >
-                  <Text style={[styles.langOptionText, editLanguage === lang.value && styles.langOptionTextActive]}>
-                    {lang.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
 
             <TouchableOpacity
               onPress={handleSaveProfile}

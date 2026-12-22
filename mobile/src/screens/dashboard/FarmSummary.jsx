@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { useScan } from '../../context/ScanContext'
 
-export function FarmSummary({ farm, edit, wide }) {
+export function FarmSummary({ farm, edit, wide, choose }) {
   const { t, locale } = useLanguage()
   const crop = cropLabel(farm?.crop_type)
   const title = crop ? crop.charAt(0).toUpperCase() + crop.slice(1) : 'Add your farm'
@@ -19,15 +19,18 @@ export function FarmSummary({ farm, edit, wide }) {
       <View style={s.farmContent}>
         <View style={s.row}>
           <Icon name="sprout" color="#C7F5C4" size={19} />
-          <Text style={[TYPE.label, s.eyebrow]}>{t('My Farm')}</Text>
+          <Text style={[TYPE.label, s.eyebrow]}>{t(farm?.name ? 'Active farm' : 'My Farm')}</Text>
         </View>
-        <Text style={s.crop}>{t(title)}</Text>
-        {area > 0 && <Text style={s.area}>{area.toLocaleString(locale)} {t(area === 1 ? 'acre' : 'acres')}</Text>}
-        <Pressable accessibilityRole="button" onPress={edit}
+        <Text style={s.crop} numberOfLines={2}>{farm?.name || t('Choose a farm')}</Text>
+        {crop && <Text style={s.area}>{t(title)}{area > 0 ? ' · ' + area.toLocaleString(locale) + ' ' + t(area === 1 ? 'acre' : 'acres') : ''}</Text>}
+        <Pressable accessibilityRole="button" onPress={choose}
           style={({ pressed }) => [s.edit, pressed && s.pressed]}>
-          <Text style={[TYPE.label, s.editText]}>{t('Farm Details')}</Text>
+          <Text style={[TYPE.label, s.editText]}>{t(farm?.name ? 'Switch farm' : 'My Farms')}</Text>
           <Icon name="arrow" color="#135C40" size={17} />
         </Pressable>
+        {farm?.name && <Pressable accessibilityRole="button" onPress={edit} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Text style={[TYPE.label, { color: 'white', textDecorationLine: 'underline' }]}>{t('Farm Details')}</Text>
+        </Pressable>}
       </View>
     </View>
   )

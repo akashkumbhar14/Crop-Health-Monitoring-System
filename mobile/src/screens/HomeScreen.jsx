@@ -5,10 +5,12 @@ import {
 } from 'react-native'
 import { useLanguage } from '../context/LanguageContext'
 import { useTheme } from '../context/ThemeContext'
+import { getMe } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import Icon from '../components/Icon'
 import { StatusPanel } from '../components/LoadingOverlay'
 import { TYPE, SPACE } from '../constants/theme'
+import SatelliteSummary from './dashboard/SatelliteSummary'
 import useDashboard from './dashboard/useDashboard'
 import WeatherCard from './dashboard/WeatherCard'
 import FieldChecks from './dashboard/FieldChecks'
@@ -56,10 +58,10 @@ function News({ news, wide }) {
 }
 
 export default function HomeScreen({ navigation }) {
-  const { t, locale } = useLanguage()
+  const { t, locale, notify } = useLanguage()
   const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
-  const { farmer } = useAuth()
+  const { farmer, updateFarmer } = useAuth()
   const [now, setNow] = useState(() => new Date())
   const [refreshing, setRefreshing] = useState(false)
   const first = farmer?.name?.trim().split(/\s+/)[0] || t('Farmer')
@@ -76,8 +78,15 @@ export default function HomeScreen({ navigation }) {
     if (!news.loading && !weather.loading) setRefreshing(false)
   }, [news.loading, weather.loading])
 
-  const refresh = () => {
+  const refresh = async () => {
     setRefreshing(true)
+    try {
+      const profile = await getMe()
+      if (!profile?.id) throw Error()
+      updateFarmer(profile)
+    } catch {
+      notify('Error', 'Request failed. Try again.')
+    }
     setNow(new Date())
     weather.retry()
     news.retry()
@@ -100,28 +109,23 @@ export default function HomeScreen({ navigation }) {
         </Pressable>
       </View>
 
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Farms')}
-        style={[s.row, { padding: 14, borderRadius: 14, backgroundColor: colors.backgroundCard }]}>
-        <Text style={[TYPE.label, s.grow, { color: colors.textPrimary }]}>
-          {farmer.farm?.name || t('Choose a farm')}
-        </Text>
-        <Text style={[TYPE.label, { color: colors.primary }]}>{t('My Farms')} ›</Text>
-      </Pressable>
-
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
-          <FarmSummary farm={farmer?.farm} wide={wide} edit={() => farmer.active_farm_id ? navigation.navigate('Profile', { editFarm: true }) : navigation.navigate('Farms')} />
+          <FarmSummary choose={() => navigation.navigate('Farms')} farm={farmer?.farm} wide={wide} edit={() => farmer.active_farm_id ? navigation.navigate('Profile', { editFarm: true }) : navigation.navigate('Farms')} />
         </View>
-        <View style={wide && s.right}><WeatherCard dashboard={dashboard} /></View>
+        <View style={wide && s.right}><SatelliteSummary farm={farmer.farm} now={now}
+          open={() => navigation.navigate('Farms', { focusId: farmer.active_farm_id })} /></View>
       </View>
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
           <FieldChecks key={fieldKey + date} date={date} owner={fieldKey} alerts={alerts} />
         </View>
-        <View style={wide && s.right}><CropCheck navigation={navigation} /></View>
+        <View style={wide && s.right}><WeatherCard dashboard={dashboard} /></View>
       </View>
 
-      <View style={s.row}>
+      <View style={[s.grid, wide && s.horizontal]}>
+        <View style={wide && s.left}><CropCheck navigation={navigation} /></View>
+        <View style={wide ? [s.right, s.actions] : s.row}>
         {shortcuts.map(([screen, label]) => (
           <Pressable key={screen} accessibilityRole="button" onPress={() => navigation.navigate(screen)}
             style={({ hovered, pressed }) => [s.shortcut, wide && s.horizontal, { borderColor: colors.borderLight,
@@ -131,6 +135,7 @@ export default function HomeScreen({ navigation }) {
             {wide && <Icon name="arrow" color={colors.textMuted} size={16} />}
           </Pressable>
         ))}
+      </View>
       </View>
       <News news={news} wide={wide} />
     </ScrollView>
@@ -144,6 +149,7 @@ const s = StyleSheet.create({
   grow: { flex: 1 },
   refresh: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, minHeight: 44, gap: 8,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: 8 },
   grid: { gap: 16 },
   horizontal: { flexDirection: 'row' },
   left: { flex: 1.22, minWidth: 0 },

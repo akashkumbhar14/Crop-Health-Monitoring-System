@@ -1,6 +1,6 @@
 """Daily Sentinel-2 statistics for a small WGS84 field."""
 from datetime import datetime, timedelta, timezone
-from math import cos, radians, isfinite
+from math import asinh, tan, cos, radians, isfinite
 
 import httpx
 from shapely.geometry import Polygon
@@ -71,15 +71,58 @@ async def fetch_observations(points):
         },
     }
     async with httpx.AsyncClient(timeout=45) as client:
-        token = await client.post(
-            "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token",
-            data={"grant_type": "client_credentials", "client_id": settings.COPERNICUS_CLIENT_ID,
-                  "client_secret": settings.COPERNICUS_CLIENT_SECRET})
-        token.raise_for_status()
+        headers = await authorization(client)
         response = await client.post("https://sh.dataspace.copernicus.eu/statistics/v1",
-                                     json=request, headers={"Authorization": "Bearer " + token.json()["access_token"]})
+                                     json=request, headers=headers)
         response.raise_for_status()
         data = response.json()
         if data.get("status") != "OK":
             raise ValueError("Incomplete statistics")
         return observations(data["data"])
+
+
+async def authorization(client):
+    token = await client.post(
+        "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token",
+        data={"grant_type": "client_credentials", "client_id": settings.COPERNICUS_CLIENT_ID,
+              "client_secret": settings.COPERNICUS_CLIENT_SECRET})
+    token.raise_for_status()
+    return {"Authorization": "Bearer " + token.json()["access_token"]}
+
+
+async def satellite_image(lon, lat, vegetation=False):
+    # Fixed 4096 metre Web Mercator square, aligned with the editor projection.
+    x = 6378137 * radians(lon)
+    y = 6378137 * asinh(tan(radians(lat)))
+    end = datetime.now(timezone.utc)
+    request = {
+        "input": {
+            "bounds": {"bbox": [x-2048, y-2048, x+2048, y+2048],
+                       "properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/3857"}},
+            "data": [{"type": "sentinel-2-l2a", "dataFilter": {
+                "timeRange": {"from": (end-timedelta(days=60)).strftime("%Y-%m-%dT00:00:00Z"),
+                              "to": end.strftime("%Y-%m-%dT00:00:00Z")},
+                "mosaickingOrder": "leastCC"}}],
+        },
+        "output": {"width": 512, "height": 512,
+                   "responses": [{"identifier": "default", "format": {"type": "image/png"}}]},
+        "evalscript": """//VERSION=3
+function setup(){return {input:["B04","B03","B02","dataMask"],output:{bands:4}};}
+function evaluatePixel(s){return [3*s.B04,3*s.B03,3*s.B02,s.dataMask];}""",
+    }
+    if vegetation:
+        request["evalscript"] = """//VERSION=3
+function setup(){return {input:["B04","B08","SCL","dataMask"],output:{bands:4}};}
+function evaluatePixel(s){
+  if(!s.dataMask || ![4,5].includes(s.SCL) || s.B08+s.B04<=0) return [0.5,0.5,0.5,1];
+  let v=Math.max(0,Math.min(1,((s.B08-s.B04)/(s.B08+s.B04)-0.1)/0.7));
+  return [0.91-0.86*v,0.74-0.32*v,0.40-0.22*v,1];
+}"""
+    async with httpx.AsyncClient(timeout=30) as client:
+        headers = await authorization(client)
+        response = await client.post("https://sh.dataspace.copernicus.eu/process/v1", json=request,
+                                     headers={**headers, "Accept": "image/png"})
+        response.raise_for_status()
+        if not response.content.startswith(b"\x89PNG"):
+            raise ValueError("Invalid imagery")
+        return response.content

@@ -162,3 +162,11 @@ export async function community(payload, id) {
   if (!response.ok) throw new Error('Community unavailable')
   return response.json()
 }
+
+export async function getImagery(id, [longitude, latitude], vegetation) {
+  const res = await privateRequest(BASE_URL + '/api/v1/farms/' + id + '/imagery', {
+    method: 'POST', body: JSON.stringify({ longitude, latitude, vegetation }),
+  })
+  if (!res.ok) throw Object.assign(new Error('Imagery unavailable'), { status: res.status })
+  return res.json()
+}

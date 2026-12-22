@@ -90,6 +90,8 @@ For native builds, use `npm run android` or `npm run ios` on macOS with the corr
 4. Select **Find corners** to review the outline. Enable **Show NDVI decline alerts** if desired, then **Save boundary**.
 5. Use **Check vegetation** with Copernicus configured. The app displays the latest six usable dates.
 
+Tap to zoom until level 15, then tap directly to drop numbered pins. Drag pins to adjust. Vegetation displays higher NDVI in green, lower in tan and masked pixels in gray. NDVI history plots up to 12 saved dates. Undo restores the previous outline. Live acreage, guntha and hectares are approximate. At zoom 13 or closer, **Satellite** sends the map center to Copernicus and requests a Sentinel-2 true-color mosaic from the last 60 days. This uses provider quota. The image stays anchored to that area. To load another area, switch to Street map, move and request a new image. Clouds and limited resolution can obscure boundaries. This preview is independent of the dated NDVI observations.
+
 A field can be far from your phone. The size limits apply to the polygon itself. Use 3–64 distinct corners, avoid crossing edges, and keep the area between 100 square metres and 400 hectares. Area estimates are approximate. The API stores coordinates in longitude, latitude order. Changing the outline resets its satellite history. Toggling alerts preserves it.
 
 ## Understand alerts
@@ -144,3 +146,8 @@ npx expo export --platform all
 Automated checks cover authentication, field ownership and persistence, map coordinates, satellite filtering, alert thresholds, session renewal, community moderation and order validation. A successful export does not verify physical-device gestures, live OTP delivery or the classifier’s accuracy.
 
 See [PLAN.md](PLAN.md) for project milestones and remaining work.
+
+
+### Leaf model training
+
+The bundled weights still use the original normalization. The new training path uses ImageNet normalization and writes DenseNet201_v2.h5 separately. Run python -m app.ai.ml.sugarcane_trainer from backend with training dependencies and labeled dataset folders. Validate on held-out field photos before selecting the new file with ML_MODEL_PATH. An uncertain score is not evidence of poor lighting.

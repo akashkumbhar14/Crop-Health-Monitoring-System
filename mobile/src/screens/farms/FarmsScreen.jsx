@@ -13,7 +13,7 @@ import { activateFarm, farms, getMe } from '../../services/api'
 
 const initial = { name: '', crop_type: '', area_acres: '' }
 
-export default function FarmsScreen({ navigation }) {
+export default function FarmsScreen({ navigation, route }) {
   const { t, locale } = useLanguage()
   const { colors } = useTheme()
   const { farmer, updateFarmer } = useAuth()
@@ -28,7 +28,9 @@ export default function FarmsScreen({ navigation }) {
   async function load() {
     setLoadFailed(false)
     try {
-      setFields(await farms())
+      const list = await farms()
+      const first = route.params?.focusId || farmer.active_farm_id
+      setFields(list.sort((a, b) => Number(b.id === first) - Number(a.id === first)))
     } catch {
       setLoadFailed(true)
     }
@@ -109,7 +111,7 @@ export default function FarmsScreen({ navigation }) {
                   <Button title={t('Use this farm')} style={{ marginTop: 12 }}
                     loading={selecting === farm.id} disabled={!!selecting || saving} onPress={() => selectField(farm.id)} />
                 )}
-                <FieldMonitor farm={farm} onChange={syncField} />
+                <FieldMonitor initialEdit={route.params?.focusId === farm.id && !farm.boundary} farm={farm} onChange={syncField} />
               </Card>
             ))}
             <Card>

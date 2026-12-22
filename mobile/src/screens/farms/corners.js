@@ -48,3 +48,24 @@ export function midpoint(points) {
     return (Math.min(...values) + Math.max(...values)) / 2
   })
 }
+
+export function acres(points) {
+  if (points.length < 3) return 0
+  const [lon, lat] = points[0]
+  let twiceArea = 0
+  points.forEach(([x, y], i) => {
+    const [a, b] = points[(i + 1) % points.length]
+    twiceArea += (x - lon) * (b - lat) - (a - lon) * (y - lat)
+  })
+  return Math.abs(twiceArea) * 111320 ** 2 * Math.cos(lat * Math.PI / 180) / (2 * 4046.8564224)
+}
+
+export function closestPin(pixels, x, y) {
+  let distance = 19
+  let index = -1
+  pixels.forEach(([a, b], i) => {
+    const d = Math.hypot(a - x, b - y)
+    if (d < distance) { index = i; distance = d }
+  })
+  return index
+}

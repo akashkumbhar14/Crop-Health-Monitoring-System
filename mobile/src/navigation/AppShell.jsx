@@ -13,9 +13,9 @@ import Icon from '../components/Icon'
 
 const Alerts = createContext(null)
 export const usePublishAlerts = () => useContext(Alerts)
-const labels = { Home: 'Overview', Community: 'Community', Profile: 'Profile', Market: 'Market', Predict: 'Scan Crop', Chat: 'AI Assistant' }
+const labels = { Farms: 'My Farms', Home: 'Overview', Community: 'Community', Profile: 'Profile', Market: 'Market', Predict: 'Scan Crop', Chat: 'AI Assistant' }
 const main = ['Home', 'Market', 'Community', 'Profile']
-const tools = ['Predict', 'Chat']
+const tools = ['Farms', 'Predict', 'Chat']
 const mobile = ['Home', 'Community', 'Predict', 'Market', 'Profile']
 
 function Brand({ compact }) {
@@ -115,7 +115,7 @@ export default function AppShell({ navigation, route, children }) {
           (pressed || hovered || (active && desktop)) && { backgroundColor: colors.surface },
         ]}>
         <View style={scan ? styles.scan : !desktop && active ? [styles.selected, { backgroundColor: colors.surface }] : null}>
-          <Icon name={name} color={scan ? 'white' : color} size={desktop ? 21 : 22} />
+          <Icon name={name === 'Farms' ? 'sprout' : name} color={scan ? 'white' : color} size={desktop ? 21 : 22} />
         </View>
         <Text style={[desktop ? TYPE.label : styles.tabText, { color, fontWeight: active ? '700' : '500' }]}>{t(title)}</Text>
       </Pressable>

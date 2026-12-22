@@ -1,4 +1,5 @@
 import os
+from app.ai.ml.preprocessing import normalize_input
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -24,7 +25,7 @@ PROJECT_ROOT = os.path.dirname(BASE_DIR)
 
 DATA_DIR = os.path.join(BASE_DIR, "dataset")
 MODEL_DIR = os.path.join(BASE_DIR, "models")
-MODEL_PATH = os.path.join(MODEL_DIR, "DenseNetSVM_Model.h5")
+MODEL_PATH = os.path.join(MODEL_DIR, "DenseNet201_v2.h5")
 
 CLASS_NAMES = ["Healthy", "RedRot", "RedRust"]
 IMG_SIZE = (224, 224)
@@ -69,7 +70,7 @@ def load_dataset():
                 img = img.resize(IMG_SIZE)
                 img = np.array(img)
                 img = sharpen_image(img)
-                img = img / 255.0
+                img = normalize_input(img, "densenet")
 
                 data.append(img)
                 labels.append(label_map[class_name])
