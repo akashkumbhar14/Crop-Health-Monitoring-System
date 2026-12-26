@@ -145,7 +145,7 @@ npx expo export --platform all
 
 Automated checks cover authentication, field ownership and persistence, map coordinates, satellite filtering, alert thresholds, session renewal, community moderation and order validation. A successful export does not verify physical-device gestures, live OTP delivery or the classifier’s accuracy.
 
-See [PLAN.md](PLAN.md) for project milestones and remaining work.
+Follow the [working prototype checklist](PROTOTYPE_PLAN.md) for current findings, remaining work and verification steps. [PLAN.md](PLAN.md) records the original milestones.
 
 
 ### Leaf model training

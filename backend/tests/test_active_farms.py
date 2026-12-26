@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v1.routes.auth_routes import router as auth
 from app.api.v1.routes.farms import router as farms
-from app.api.v1.routes.predications import router as predictions
+from app.api.v1.routes.predictions import router as predictions
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
 
@@ -110,6 +110,37 @@ class ActiveFarmTests(unittest.TestCase):
         self.assertEqual([item["result"]["disease"]["name"] for item in selected], ["West"])
         history = self.client.get("/predictions/history").json()
         self.assertEqual({item["result"]["disease"]["name"] for item in history}, {"West", "East", "Old"})
+
+    def test_create_list_and_unavailable_preview(self):
+        from unittest.mock import patch
+
+        self.api_db.farms.insert_one = AsyncMock(side_effect=self.db.farms.insert_one)
+
+        class Cursor:
+            def __init__(self, query):
+                self.cursor = collection.find(query)
+
+            async def sort(self, key, direction):
+                for item in self.cursor.sort(key, direction):
+                    yield item
+
+        collection = self.db.farms
+        self.api_db.farms.find = Cursor
+        collection.insert_one({"farmer_id": ObjectId(), "name": "Private"})
+        payload = {"name": "North", "crop_type": "Sugarcane", "area_acres": 2}
+        created = self.client.post("/farms", json=payload)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json(), {
+            **payload, "id": created.json()["id"], "boundary": None, "mapped_acres": None,
+            "readings": [], "checked_at": None, "alerts": False, "version": 0,
+        })
+        self.assertEqual({row["name"] for row in self.client.get("/farms").json()},
+                         {"West", "East", "North"})
+        with patch("app.api.v1.routes.farms.settings") as settings:
+            settings.is_local = True
+            response = self.client.post(f"/farms/{self.west}/imagery",
+                                        json={"longitude": 74, "latitude": 17})
+            self.assertEqual(response.status_code, 503)
 
     def test_preview_checks_owner_and_does_not_save_a_boundary(self):
         from unittest.mock import patch

@@ -8,7 +8,7 @@ import logging
 from app.config import settings
 from app.db.mongodb import connect_db, close_db
 from app.api.v1.routes.auth_routes import router as auth_router
-from app.api.v1.routes.predications import router as prediction_router
+from app.api.v1.routes.predictions import router as prediction_router
 from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.orders import router as orders_router
 from app.api.v1.routes.community import router as community_router

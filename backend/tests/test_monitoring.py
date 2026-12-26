@@ -6,8 +6,9 @@ from bson import ObjectId
 from fastapi import HTTPException
 
 from app.api.v1.routes.farms import Boundary, monitor, save_boundary
-from app.api.v1.routes.predications import classify
-from app.services.monitoring import area_acres, observations
+from app.api.v1.routes.predictions import classify
+from app.services.monitoring import area_acres
+from app.integrations.copernicus import observations
 
 POINTS = [(74, 17), (74.001, 17), (74.001, 17.001), (74, 17.001)]
 
@@ -67,8 +68,8 @@ class FieldTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(query["farmer_id"], farmer["_id"])
         self.assertEqual(query["_id"], oid)
         db.farms.find_one.return_value = farm
-        with (patch("app.api.v1.routes.farms.settings") as settings,
-              patch("app.api.v1.routes.farms.fetch_observations", return_value=[]) as fetch):
+        with (patch("app.services.monitoring.settings") as settings,
+              patch("app.services.monitoring.fetch_observations", return_value=[]) as fetch):
             settings.is_local = False
             await monitor(str(oid), farmer, db)
             farm.update(db.farms.find_one_and_update.await_args.args[1]["$set"])
