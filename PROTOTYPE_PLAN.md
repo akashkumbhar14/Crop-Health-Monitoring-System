@@ -1,6 +1,10 @@
 # AgroAssist working prototype
 
-**Awaiting review — 3C local checks passed on Android and desktop web.** See the [local test guide](mobile/README.md#test-the-application-locally). Live integrations, real MongoDB and physical-device checks remain open. Next after review is 4A. [PLAN.md](PLAN.md) retains the original milestones.
+**Current priority — [free backend staging](backend/RENDER.md) before 4A.** 3C passed [local checks](mobile/README.md#test-the-application-locally) on Android and desktop web. [PLAN.md](PLAN.md) retains the original milestones.
+
+- [x] Check staging configuration offline with mocked startup and confirm disabled OTP rejects both endpoints. All 65 backend tests passed.
+- [ ] Deploy to Render Free with isolated Atlas access and verify live HTTPS, startup indexes and cold starts.
+- [ ] Resolve login for full testing. Public Twilio requests may incur charges. Verify physical-device access, live integrations and scan memory use.
 
 Phase 3C passed 64 backend, 34 mobile and 2 offline mail tests on 2026-12-26. The implementation commits are `4366b72` (2C), `6b4bb35` (3A–3B) and `76b4ed8` (3C). No automatic schedule or live delivery is enabled.
 

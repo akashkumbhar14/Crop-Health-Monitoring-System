@@ -109,6 +109,12 @@ Append one entry per work session using the actual local date and time with time
 - Repeated the regression suites before committing. All 64 backend, 34 mobile and 2 offline mail tests passed. The root DATABASE.md duplicates the previous backend guide. It and the local Frontend Gradle cache were excluded.
 - The [checklist](PROTOTYPE_PLAN.md) retains the outstanding live, physical-device and restored-database checks. Phase 4A remains pending.
 
+### 2026-12-26 15:39 IST — Free staging preparation, live deployment pending
+
+- Added a [Render Blueprint](render.yaml) and [setup guide](backend/RENDER.md). The production startup previously required Twilio. An explicit disabled setting now blocks OTP issuance and verification before database or SMS work. Existing defaults are unchanged.
+- Reproduced missing Twilio configuration in the new regression test, then passed all 65 backend tests. Parsed the Blueprint, imported its ASGI target and checked /health (200) and /docs (404) with database startup mocked.
+- Pending Render access, private staging URI, Atlas network access and live checks. No production data accessed. Full farmer login remains unavailable in this configuration.
+
 ### Template for each new entry and chat summary
 
 - **When and task** — date, time, time zone, task ID and status.

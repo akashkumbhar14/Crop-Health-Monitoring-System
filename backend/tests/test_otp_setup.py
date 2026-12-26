@@ -49,6 +49,17 @@ class LoginSetupTests(unittest.TestCase):
     def verify(self):
         return self.client.post("/verify-otp", json={"phone": self.phone, "otp": "012345"})
 
+    def test_disabled_provider_starts_without_twilio_and_blocks_login(self):
+        with patch.multiple(settings, APP_ENV="production", OTP_PROVIDER="disabled",
+                            TWILIO_ACCOUNT_SID="", TWILIO_AUTH_TOKEN="",
+                            TWILIO_VERIFY_SERVICE_SID=""):
+            validate_provider()
+            self.assertEqual(self.request_code().status_code, 503)
+            self.assertEqual(self.verify().status_code, 503)
+            self.assertEqual(self.records.count_documents({}), 0)
+            self.send.assert_not_called()
+            self.check.assert_not_called()
+
     def test_verify_onboards_farmer_and_prevents_replay(self):
         self.assertEqual(self.request_code().status_code, 200)
         self.send.assert_called_once_with(to=self.phone, channel="sms")

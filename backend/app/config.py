@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     TWILIO_ACCOUNT_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_VERIFY_SERVICE_SID: str = ""
-    OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms"] = "twilio_verify"
+    OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms", "disabled"] = "twilio_verify"
     TWILIO_PHONE_NUMBER: str = ""
 
     COPERNICUS_CLIENT_ID: str = ""
@@ -86,7 +86,9 @@ class Settings(BaseSettings):
         return self.APP_ENV == "local"
 
     @property
-    def otp_provider(self) -> Literal["console", "twilio_verify", "twilio_sms"]:
+    def otp_provider(self) -> Literal["console", "twilio_verify", "twilio_sms", "disabled"]:
+        if self.OTP_PROVIDER == "disabled":
+            return "disabled"
         if self.is_local:
             return "console"
         # Existing .env files may still contain the old console setting.

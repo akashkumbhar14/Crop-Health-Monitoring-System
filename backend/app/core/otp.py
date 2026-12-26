@@ -25,7 +25,7 @@ class DeliveryUnavailable(Exception):
 
 
 def validate_provider():
-    if settings.is_local:
+    if settings.otp_provider in ("console", "disabled"):
         return
     extra = "TWILIO_VERIFY_SERVICE_SID" if settings.otp_provider == "twilio_verify" else "TWILIO_PHONE_NUMBER"
     missing = [name for name in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", extra)
@@ -71,6 +71,8 @@ async def store_otp(db, phone, otp, *, throttle=False):
 
 
 async def request_otp(db, phone):
+    if settings.otp_provider == "disabled":
+        raise DeliveryUnavailable
     validate_provider()
     provider = settings.otp_provider
     otp = None if provider == "twilio_verify" else f"{secrets.randbelow(1000000):06d}"
@@ -107,6 +109,8 @@ async def request_otp(db, phone):
 
 
 async def verify_otp(db, phone: str, otp: str) -> dict:
+    if settings.otp_provider == "disabled":
+        raise DeliveryUnavailable
     active = {
         "phone": phone, "provider": settings.otp_provider, "ready": True,
         "verified": False, "attempts": {"$lt": OTP_MAX_ATTEMPTS},
