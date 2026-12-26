@@ -1,11 +1,12 @@
 import { useLanguage } from '../../context/LanguageContext'
-import { useThemedStyles } from '../../context/ThemeContext'
+import { useTheme, useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, FlatList, TextInput,
   TouchableOpacity, KeyboardAvoidingView, Platform,
-  ActivityIndicator, StatusBar, Image
+  ActivityIndicator, StatusBar
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { sendChatMessage } from '../../services/api'
 
 const QUICK_QUESTIONS = [
@@ -16,7 +17,9 @@ const QUICK_QUESTIONS = [
 ]
 
 export default function ChatScreen({ navigation }) {
-  const { t, notify, language, locale } = useLanguage()
+  const { t, language, locale } = useLanguage()
+  const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
   const styles = useThemedStyles(baseStyles)
   const [messages, setMessages] = useState([
     {
@@ -76,7 +79,9 @@ export default function ChatScreen({ navigation }) {
       <>
         {showDate && (
           <View style={styles.dateSeparator}>
-            <Text style={styles.dateText}>{item.time.toDateString() === new Date().toDateString() ? t('Today') : item.time.toLocaleDateString(locale)}</Text>
+            <Text style={[styles.dateText, { color: colors.textSecondary, backgroundColor: colors.surface }]}>
+              {item.time.toDateString() === new Date().toDateString() ? t('Today') : item.time.toLocaleDateString(locale)}
+            </Text>
           </View>
         )}
         <View style={[styles.msgRow, isUser && styles.msgRowUser]}>
@@ -99,7 +104,7 @@ export default function ChatScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <StatusBar backgroundColor="#1A3A1A" barStyle="light-content" />
 
       {/* Header */}
@@ -109,17 +114,14 @@ export default function ChatScreen({ navigation }) {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>AgroAssist</Text>
-          <View style={styles.onlineRow}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>{t("Advisor Online")}</Text>
-          </View>
+          <Text style={styles.headerSubtitle}>{t('AI Assistant')}</Text>
         </View>
         <View style={{ width: 40 }} />
       </View>
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.select({ ios: 'padding', android: 'height' })}
         keyboardVerticalOffset={0}
       >
         {/* Messages */}
@@ -162,7 +164,7 @@ export default function ChatScreen({ navigation }) {
         </View>
 
         {/* Input Row */}
-        <View style={styles.inputRow}>
+        <View style={[styles.inputRow, { paddingBottom: Math.max(10, insets.bottom) }]}>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -176,6 +178,8 @@ export default function ChatScreen({ navigation }) {
             <Text style={styles.attachIcon}>📎</Text>
           </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('Send message')}
             onPress={() => handleSend()}
             disabled={!input.trim() || loading}
             style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
@@ -189,7 +193,6 @@ export default function ChatScreen({ navigation }) {
 }
 
 const baseStyles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F5F5F0' },
   flex: { flex: 1 },
 
   // Header
@@ -208,12 +211,7 @@ const baseStyles = StyleSheet.create({
   backIcon: { fontSize: 20, color: '#fff', fontWeight: '600' },
   headerCenter: { alignItems: 'center' },
   headerTitle: { fontSize: 17, fontWeight: '700', color: '#fff' },
-  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  onlineDot: {
-    width: 6, height: 6, borderRadius: 3,
-    backgroundColor: '#76C442',
-  },
-  onlineText: { fontSize: 11, color: 'rgba(255,255,255,0.8)' },
+  headerSubtitle: { marginTop: 2, fontSize: 11, color: 'rgba(255,255,255,0.8)' },
   notifBtn: {
     width: 32, height: 32,
     alignItems: 'center', justifyContent: 'center',
@@ -231,8 +229,6 @@ const baseStyles = StyleSheet.create({
   },
   dateText: {
     fontSize: 11,
-    color: '#888',
-    backgroundColor: '#E8E8E8',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 10,

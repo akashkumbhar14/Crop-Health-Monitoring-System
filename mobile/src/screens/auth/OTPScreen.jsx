@@ -78,7 +78,8 @@ export default function OTPScreen({ navigation, route }) {
       <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.inner, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
 
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+          accessibilityRole="button" accessibilityLabel={t('Go back')}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
 

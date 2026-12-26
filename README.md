@@ -78,7 +78,7 @@ npx expo start --web --port 8083
 
 Open [localhost:8083](http://localhost:8083). Request a sign-in code and read it in the backend terminal. Complete your profile, then open **Profile → My Farms**. You can test field editing and preview an alert without paid credentials.
 
-For native builds, use `npm run android` or `npm run ios` on macOS with the corresponding native toolchain. The Android emulator reaches the host at `10.0.2.2`. A physical phone needs a reachable API URL. Use HTTPS for deployment. Never put private keys in Expo variables.
+For native Android, follow the [clean build and device checks](mobile/README.md). Android defaults to `http://10.0.2.2:8000` for the emulator. Web and iOS default to `http://localhost:8000`. An explicit `EXPO_PUBLIC_API_URL` overrides both. The web command above sets that variable in the current terminal, so use a fresh terminal for Android. For iOS, use `npm run ios` on macOS with Xcode. Use HTTPS for deployment. Never put private keys in Expo variables.
 
 ## Map a field
 
