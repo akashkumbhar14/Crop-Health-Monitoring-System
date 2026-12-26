@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from bson import ObjectId
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app.api.v1.routes.farms import Boundary, monitor, save_boundary
 from app.api.v1.routes.predictions import classify
@@ -47,6 +48,15 @@ class FieldTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 area_acres(points)
 
+    def test_boundary_coordinate_and_corner_limits(self):
+        for points in (POINTS[:2], POINTS * 16 + POINTS[:1]):
+            with self.assertRaises(ValidationError):
+                Boundary(points=points, version=0)
+        for corner in ((181, 17), (-181, 17), (74, 81), (74, -81),
+                       (float("nan"), 17), (74, float("inf"))):
+            with self.subTest(corner=corner), self.assertRaises(ValidationError):
+                Boundary(points=[corner, *POINTS[1:]], version=0)
+
     def test_clouds_and_small_fields(self):
         def row(fraction, count):
             def band(mean):
@@ -63,6 +73,7 @@ class FieldTests(unittest.IsolatedAsyncioTestCase):
         farm = dict(_id=oid, name="West", crop_type="Sugarcane", area_acres=3,
                     version=1, boundary=POINTS)
         db.farms.find_one_and_update.return_value = farm
+        db.farms.find_one.return_value = None
         await save_boundary(str(oid), Boundary(points=POINTS, version=0), farmer, db)
         query = db.farms.find_one_and_update.await_args.args[0]
         self.assertEqual(query["farmer_id"], farmer["_id"])

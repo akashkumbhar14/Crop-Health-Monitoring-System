@@ -14,6 +14,14 @@ Use BSON ObjectId for farmer and farm references inside MongoDB. Serialize IDs a
 | advisories | Index on farmer_id and created_at. No verified active writer. Inspect stored types before assuming a schema. | created_at index |
 | ndvi_jobs and mail_jobs (planned) | subject_id should be the farm or farmer ObjectId respectively. Queue _id combines reporting day and subject as text. | day in IST, due and finished_at in UTC |
 
+## Manual NDVI refresh reservations
+
+An optional internal `farms.refresh_claim` stores a random `token` and UTC `expires_at`. Existing documents need no migration or additional index. Deploy all monitoring writers together because older versions ignore claims.
+
+The repository matches the farm ID, authenticated owner and version in one conditional update. It requires an absent or expired claim and a missing, null or at least 12-hour-old `checked_at`. A competing request rechecks for a fresh result or receives HTTP 423 while work is pending. Version conflicts use 409. The successful response contains no claim.
+
+The provider has a 120-second total budget. A matching unexpired token allows one update to publish the newest 60 distinct dates, set completion time and remove the claim. Failure cleanup matches the token. Boundary saves increment the version and clear the old claim. A stopped worker's claim becomes replaceable after three minutes on the next request. Keep API clocks synchronized. Never create a TTL index on this field because MongoDB would delete the whole farm.
+
 ## Order rollout
 
 The previous order API wrote text IDs. MongoDB treats text and ObjectId as distinct unique-index keys. A mixed fleet of old and new writers could create two receipts. Stop checkout writes and drain old API instances before enabling the new version. Do not roll a string-only reader back into service while ObjectId orders exist.

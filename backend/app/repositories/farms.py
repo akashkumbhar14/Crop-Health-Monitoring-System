@@ -36,10 +36,31 @@ class FarmRepository:
     async def get(self, field_id, projection=None):
         return await self.fields.find_one(self._query(field_id), projection)
 
-    async def store_readings(self, field_id, version, readings, checked_at):
+    async def claim_refresh(self, field_id, version, token, now, cutoff, expires_at):
+        query = self._query(field_id, version)
+        # Both conditions must still hold when MongoDB applies the write.
+        query["$and"] = [
+            {"$or": [{"checked_at": None}, {"checked_at": {"$lte": cutoff}}]},
+            {"$or": [{"refresh_claim": None}, {"refresh_claim.expires_at": {"$lte": now}}]},
+        ]
         return await self.fields.find_one_and_update(
-            self._query(field_id, version),
-            {"$set": {"readings": readings, "checked_at": checked_at}},
+            query, {"$set": {"refresh_claim": {"token": token, "expires_at": expires_at}}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    async def release_refresh(self, field_id, version, token):
+        query = self._query(field_id, version)
+        query["refresh_claim.token"] = token
+        await self.fields.update_one(query, {"$unset": {"refresh_claim": ""}})
+
+    async def store_readings(self, field_id, version, token, readings, checked_at):
+        query = self._query(field_id, version)
+        query["refresh_claim.token"] = token
+        query["refresh_claim.expires_at"] = {"$gt": checked_at}
+        return await self.fields.find_one_and_update(
+            query,
+            {"$set": {"readings": readings, "checked_at": checked_at},
+             "$unset": {"refresh_claim": ""}},
             return_document=ReturnDocument.AFTER,
         )
 
@@ -50,4 +71,5 @@ class FarmRepository:
         if not previous or previous.get("boundary") != [list(point) for point in payload.points]:
             changes.update(readings=[], checked_at=None)
         return await self.fields.find_one_and_update(
-            query, {"$set": changes, "$inc": {"version": 1}}, return_document=ReturnDocument.AFTER)
+            query, {"$set": changes, "$inc": {"version": 1}, "$unset": {"refresh_claim": ""}},
+            return_document=ReturnDocument.AFTER)

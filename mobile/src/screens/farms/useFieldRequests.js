@@ -16,8 +16,12 @@ export default function useFieldRequests(farm, onChange) {
       await request()
       return true
     } catch (e) {
-      setError(e.status === 422 ? 'Check the corners and field size.' : e.status === 409
-        ? 'Reopen My Farms.' : e.status === 503 ? 'Satellite checks are disabled.' : 'Request failed. Try again.')
+      setError({
+        409: 'Reopen My Farms.',
+        422: 'Check the corners and field size.',
+        423: 'Satellite check in progress. Try again shortly.',
+        503: 'Satellite checks are disabled.',
+      }[e.status] || 'Request failed. Try again.')
       return false
     } finally {
       pending.current = false

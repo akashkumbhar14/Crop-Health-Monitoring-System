@@ -10,7 +10,9 @@ from app.integrations.copernicus import satellite_image
 from app.repositories.farms import FarmRepository
 from app.repositories.pagination import page_params
 from app.schemas.farm import Boundary, CreateFarm, FarmResponse, PreviewCenter, farm_response
-from app.services.monitoring import BoundaryChanged, MonitoringDisabled, area_acres, refresh_field
+from app.services.monitoring import (
+    BoundaryChanged, MonitoringDisabled, RefreshInProgress, area_acres, refresh_field,
+)
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
 from app.schemas.farmer_schema import FarmerProfileResponse
@@ -65,15 +67,18 @@ async def save_boundary(field_id: str, payload: Boundary,
     return farm_response(updated)
 
 
-@router.post("/{field_id}/monitor", response_model=FarmResponse)
+@router.post("/{field_id}/monitor", response_model=FarmResponse,
+             responses={423: {"description": "Satellite check in progress. Retry shortly."}})
 async def monitor(field_id: str, farmer=Depends(get_current_farmer), db=Depends(get_db)):
     try:
         farm = await refresh_field(FarmRepository(db, farmer["_id"]), parse_id(field_id))
     except MonitoringDisabled as exc:
         raise HTTPException(503, "Satellite service disabled") from exc
+    except RefreshInProgress as exc:
+        raise HTTPException(423, "Satellite check in progress. Retry shortly.") from exc
     except BoundaryChanged as exc:
         raise HTTPException(409, "Field changed during monitoring") from exc
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(502, "Satellite service unavailable") from exc
     if not farm:
         raise HTTPException(404, "Mapped field not found")

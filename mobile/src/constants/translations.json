@@ -78,6 +78,7 @@
   "Enter latitude, longitude.": {"marathi": "अक्षांश, रेखांश भरा.", "hindi": "अक्षांश, देशांतर भरें।"},
   "Check the corners and field size.": {"marathi": "कोपरे व क्षेत्रफळ तपासा.", "hindi": "कोने और क्षेत्रफल जाँचें।"},
   "Reopen My Farms.": {"marathi": "माझी शेते पुन्हा उघडा.", "hindi": "मेरे खेत फिर खोलें।"},
+  "Satellite check in progress. Try again shortly.": {"marathi": "उपग्रह तपासणी सुरू आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.", "hindi": "उपग्रह जाँच चल रही है। थोड़ी देर बाद फिर कोशिश करें।"},
   "Satellite checks are disabled.": {"marathi": "उपग्रह तपासणी बंद आहे.", "hindi": "उपग्रह जाँच बंद है।"},
   "Request failed. Try again.": {"marathi": "विनंती अयशस्वी. पुन्हा प्रयत्न करा.", "hindi": "अनुरोध विफल। फिर कोशिश करें।"},
   "Scan history": {"marathi": "तपासणी इतिहास", "hindi": "जाँच का इतिहास"},
