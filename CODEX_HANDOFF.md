@@ -115,6 +115,19 @@ Append one entry per work session using the actual local date and time with time
 - Reproduced missing Twilio configuration in the new regression test, then passed all 65 backend tests. Parsed the Blueprint, imported its ASGI target and checked /health (200) and /docs (404) with database startup mocked.
 - Pending Render access, private staging URI, Atlas network access and live checks. No production data accessed. Full farmer login remains unavailable in this configuration.
 
+### 2026-12-26 16:12 IST — Render live and phone browser verified
+
+- After adding Render outbound ranges in Atlas, the user redeployed 3747eca successfully. PowerShell and the user's phone browser confirmed HTTPS /health.
+- Set EXPO_PUBLIC_API_URL in ignored mobile/.env.local to https://agroassist-api-staging.onrender.com and verified Expo loads it. Restart Metro to apply. Only the emulator was attached via ADB.
+- Phone app requests, login, database privilege scope, index inspection and cold starts remain unverified. Staging OTP is disabled.
+
+### 2026-12-26 16:37 IST — Pre-deployment configuration review
+
+- The dashboard uses Open-Meteo directly. The unused OpenWeather URL default remains in config.py at publication. Documented optional legacy settings in [backend/.env.example](backend/.env.example). Corrected [Render guidance](backend/RENDER.md) and [mobile setup](mobile/.env.example).
+- A local YAML check failed because OTP_PROVIDER was pinned to disabled. It passed after switching to sync false in [render.yaml](render.yaml). Existing services must set the provider manually. No live configuration changed by this review.
+- Passed 65 backend, 34 mobile and 2 mail tests. Production Android JS export with bytecode disabled contained the expected staging origin. No matches for the checked local backend credentials in that bundle or scanned tracked files under 5 MB. Public health returned healthy. No SMS sent.
+- Pending publication, private Render settings review, SMS safeguards, live integrations and signed APK testing. Generated release Gradle still uses debug signing. A healthy API cannot confirm that provider credentials work.
+
 ### Template for each new entry and chat summary
 
 - **When and task** — date, time, time zone, task ID and status.

@@ -22,4 +22,5 @@ services:
       - key: MONGODB_DB_NAME
         value: agroassist_staging
       - key: OTP_PROVIDER
-        value: disabled
+        # Set disabled or twilio_verify in Render. Preserve the dashboard choice on sync.
+        sync: false

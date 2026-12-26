@@ -3,7 +3,12 @@
 **Current priority — [free backend staging](backend/RENDER.md) before 4A.** 3C passed [local checks](mobile/README.md#test-the-application-locally) on Android and desktop web. [PLAN.md](PLAN.md) retains the original milestones.
 
 - [x] Check staging configuration offline with mocked startup and confirm disabled OTP rejects both endpoints. All 65 backend tests passed.
-- [ ] Deploy to Render Free with isolated Atlas access and verify live HTTPS, startup indexes and cold starts.
+- [x] Deploy commit `3747eca` to Render and verify HTTPS health from PowerShell and a physical phone browser.
+- [x] Verify Expo loads the staging origin from the local, ignored mobile environment file.
+- [x] Inspect the Android production JavaScript export for the Render URL and compare against configured local backend secrets. Check the local Blueprint preserves the dashboard OTP choice.
+- [ ] Publish the reviewed Blueprint and confirm OTP_PROVIDER on Render. Check SMS abuse controls before testing one authorized number.
+- [ ] Replace debug signing in the generated Android release configuration with a persistent private release key, then verify the installed standalone APK without Metro.
+- [ ] Confirm Atlas user scope, startup indexes, cold starts and an API request from the Android app.
 - [ ] Resolve login for full testing. Public Twilio requests may incur charges. Verify physical-device access, live integrations and scan memory use.
 
 Phase 3C passed 64 backend, 34 mobile and 2 offline mail tests on 2026-12-26. The implementation commits are `4366b72` (2C), `6b4bb35` (3A–3B) and `76b4ed8` (3C). No automatic schedule or live delivery is enabled.
