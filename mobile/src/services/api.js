@@ -1,4 +1,5 @@
 import { authenticatedFetch } from './session'
+import { sessions } from './authStorage'
 import { Platform } from 'react-native'
 import { API, BASE_URL } from '../constants/api'
 
@@ -80,12 +81,7 @@ export const refreshSession = async (refreshToken) => {
   return response.json()
 }
 
-const storage = Platform.OS === 'web' ? {
-  getItem: key => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-} : require('@react-native-async-storage/async-storage').default
-
-export const privateRequest = authenticatedFetch(storage, refreshSession)
+export const privateRequest = authenticatedFetch(sessions, refreshSession)
 
 export const getMe = async (accessToken) => {
   const res = accessToken

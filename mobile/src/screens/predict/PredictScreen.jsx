@@ -57,19 +57,17 @@ function FieldScan({ farmer, navigation }) {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const pickFromGallery = () => {
-    launchImageLibrary({ mediaType: 'photo', quality: 0.8 }, (res) => {
+  const choosePhoto = (launch, failureMessage) => {
+    launch({ mediaType: 'photo', quality: 0.8 }, (res) => {
       if (res.didCancel) return
-      if (res.assets?.[0]) setImage(res.assets[0])
+      const photo = res.assets?.[0]
+      if (res.errorCode || !photo?.uri) return notify('Error', failureMessage)
+      setImage(photo)
     })
   }
 
-  const takePhoto = () => {
-    launchCamera({ mediaType: 'photo', quality: 0.8 }, (res) => {
-      if (res.didCancel) return
-      if (res.assets?.[0]) setImage(res.assets[0])
-    })
-  }
+  const takePhoto = () => choosePhoto(launchCamera, 'Camera unavailable. Try Gallery.')
+  const pickFromGallery = () => choosePhoto(launchImageLibrary, 'Could not open the photo. Try another image.')
 
   const handleAnalyze = async () => {
     if (!image) {
@@ -105,7 +103,8 @@ function FieldScan({ farmer, navigation }) {
     <View style={styles.root}>
       <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+          accessibilityRole="button" accessibilityLabel={t('Go back')}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>AgroAssist</Text>

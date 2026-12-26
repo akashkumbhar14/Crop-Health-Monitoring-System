@@ -109,7 +109,7 @@ class FarmerService:
         }
         result = await self.col.insert_one(doc)
         doc["_id"] = result.inserted_id
-        logger.info(f"New farmer created: {phone} id: {result.inserted_id}")
+        logger.info("New farmer created")
         return _serialize_farmer(doc)
 
     async def complete_profile(

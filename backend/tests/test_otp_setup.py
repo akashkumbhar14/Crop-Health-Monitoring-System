@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v1.routes.auth_routes import router
 from app.config import settings
-from app.core.otp import validate_provider
+from app.core.otp import OTP_TTL_SECONDS, validate_provider
 from app.db.mongodb import get_db
 
 
@@ -90,6 +91,57 @@ class LoginSetupTests(unittest.TestCase):
         settings.APP_ENV = "production"
         with self.assertRaisesRegex(RuntimeError, "TWILIO_VERIFY_SERVICE_SID"):
             validate_provider()
+
+    def test_local_signup_profile_and_refresh(self):
+        settings.APP_ENV = "local"
+        with self.assertLogs("app.core.otp", level="WARNING") as logs:
+            self.assertEqual(self.request_code().status_code, 200)
+        code = logs.records[0].args[-1]
+        self.assertEqual(self.request_code().status_code, 429)
+        body = {"phone": self.phone, "otp": code}
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertEqual(self.client.post("/verify-otp", json={**body, "otp": wrong}).status_code, 400)
+        response = self.client.post("/verify-otp", json=body)
+        self.assertEqual(response.status_code, 200)
+        tokens = response.json()
+        self.assertTrue(tokens["is_new_farmer"])
+        self.assertEqual(self.client.post("/verify-otp", json=body).status_code, 400)
+        headers = {"Authorization": "Bearer " + tokens["access_token"]}
+        profile = self.client.post("/complete-profile", headers=headers,
+                                   json={"phone": self.phone, "name": "Demo Farmer"})
+        self.assertEqual(profile.status_code, 200)
+        self.assertTrue(profile.json()["is_profile_complete"])
+        self.assertEqual(self.client.post("/refresh", json={
+            "refresh_token": tokens["access_token"]}).status_code, 401)
+        self.assertEqual(self.client.get("/me", headers={
+            "Authorization": "Bearer " + tokens["refresh_token"]}).status_code, 401)
+        refreshed = self.client.post("/refresh", json={"refresh_token": tokens["refresh_token"]})
+        self.assertEqual(refreshed.status_code, 200)
+        me = self.client.get("/me", headers={
+            "Authorization": "Bearer " + refreshed.json()["access_token"]})
+        self.assertEqual(me.json()["id"], tokens["farmer_id"])
+        self.assertEqual(me.json()["name"], "Demo Farmer")
+        self.send.assert_not_called()
+        self.check.assert_not_called()
+
+    def test_local_expiry_and_resend(self):
+        settings.APP_ENV = "local"
+        with patch("app.core.otp.secrets.randbelow", side_effect=[12345, 654321]), \
+                patch("app.core.otp.logger.warning"):
+            self.assertEqual(self.request_code().status_code, 200)
+            expired = datetime.now(timezone.utc) - timedelta(seconds=OTP_TTL_SECONDS + 1)
+            self.records.update_one({"phone": self.phone}, {"$set": {"created_at": expired}})
+            self.assertEqual(self.verify().status_code, 400)
+            self.assertEqual(self.request_code().status_code, 200)
+            self.assertEqual(self.verify().status_code, 400)
+            self.assertEqual(self.client.post("/verify-otp", json={
+                "phone": self.phone, "otp": "654321"}).status_code, 200)
+
+    def test_mock_verification_outage_never_signs_in(self):
+        self.assertEqual(self.request_code().status_code, 200)
+        self.check.side_effect = RuntimeError("mock verification outage")
+        self.assertEqual(self.verify().status_code, 503)
+        self.assertFalse(self.records.find_one()["verified"])
 
     def test_nonlocal_modes_use_verify_with_old_console_setting(self):
         settings.OTP_PROVIDER = "console"

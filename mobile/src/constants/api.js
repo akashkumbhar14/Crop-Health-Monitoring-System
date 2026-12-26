@@ -1,4 +1,7 @@
-export const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+import { Platform } from 'react-native'
+import { apiBaseUrl } from './apiBaseUrl'
+
+export const BASE_URL = apiBaseUrl(process.env.EXPO_PUBLIC_API_URL, Platform.OS)
 
 export const API = {
   SEND_OTP: `${BASE_URL}/api/v1/auth/send-otp`,

@@ -336,6 +336,8 @@
   "Use good lighting and focus on the affected area.": {"marathi":"पुरेशा प्रकाशात बाधित भागाचा स्पष्ट फोटो घ्या.","hindi":"अच्छी रोशनी में प्रभावित भाग की साफ़ तस्वीर लें।"},
   "Camera": {"marathi":"कॅमेरा","hindi":"कैमरा"},
   "Gallery": {"marathi":"गॅलरी","hindi":"गैलरी"},
+  "Camera unavailable. Try Gallery.": {"marathi":"कॅमेरा उपलब्ध नाही. गॅलरी वापरून पाहा.","hindi":"कैमरा उपलब्ध नहीं है। गैलरी आज़माएँ।"},
+  "Could not open the photo. Try another image.": {"marathi":"फोटो उघडता आला नाही. दुसरा फोटो निवडा.","hindi":"फ़ोटो नहीं खुली। दूसरी फ़ोटो चुनें।"},
   "Identify Crop Type": {"marathi":"पीक निवडा","hindi":"फसल चुनें"},
   "Describe crop symptoms... (Optional)": {"marathi":"पिकाची लक्षणे लिहा (ऐच्छिक)","hindi":"फसल के लक्षण लिखें (वैकल्पिक)"},
   "e.g., Yellowing edges on lower leaves, small brown spots spreading quickly.": {"marathi":"उदा. खालच्या पानांच्या कडा पिवळ्या होणे, तपकिरी ठिपके पसरणे.","hindi":"जैसे निचली पत्तियों के किनारे पीले होना, भूरे धब्बे फैलना।"},
