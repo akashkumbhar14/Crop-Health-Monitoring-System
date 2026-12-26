@@ -6,7 +6,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
-import { orders } from '../../services/api'
+import { orders, fetchPage } from '../../services/api'
 
 const products = {
   prod_1: {
@@ -122,11 +122,20 @@ export default function MarketScreen() {
     }
   }
 
-  async function history() {
-    go('My orders')
+  const [next, setNext] = useState(null)
+  async function history(more = false) {
+    if (!more) {
+      go('My orders')
+      setReceipts([])
+      setNext(null)
+    }
+    setError('')
     setBusy(true)
-    setReceipts([])
-    try { setReceipts(await orders()) }
+    try {
+      const page = await fetchPage('orders', more ? next : null)
+      setNext(page.next)
+      setReceipts(old => more ? old.concat(page.items) : page.items)
+    }
     catch { setError('Could not load orders.') }
     finally { setBusy(false) }
   }
@@ -173,7 +182,7 @@ export default function MarketScreen() {
           {step === 'Market' ? <Text style={title}>{t('Market')}</Text> :
             action('← ' + t(stage > 0 ? stages[stage - 1] : 'Market'), () => go(stage > 0 ? stages[stage - 1] : 'Market'))}
           <View style={s.row}>
-            {step !== 'My orders' && action(t('My orders'), history)}
+            {step !== 'My orders' && action(t('My orders'), () => history())}
             {stage < 0 && action(t('Cart') + ' · ' + count, () => { setDirect(null); go('Cart') }, true)}
           </View>
         </View>
@@ -245,6 +254,7 @@ export default function MarketScreen() {
             {destination(order.delivery)}
             <Text style={label}>{t('Cash on delivery')} · {amount(order.total)}</Text>
           </View>)}
+          {step === 'My orders' && (next || error) && action(t(error ? 'Retry' : 'Load more'), () => history(!!next))}
           {action(t('Continue shopping'), () => go('Market'), true)}
         </>}
         {busy && <ActivityIndicator color={color} />}

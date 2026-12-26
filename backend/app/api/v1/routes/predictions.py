@@ -10,6 +10,7 @@ from app.config import settings
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
 from app.services.advisor import advise
+from app.repositories.pagination import page_params, read_page
 
 router = APIRouter()
 model_lock = Lock()
@@ -71,13 +72,30 @@ async def analyze_crop(
     return result
 
 
-@router.get("/predictions/history")
-async def history(active_only: bool = False, farmer=Depends(get_current_farmer), db=Depends(get_db)):
+def history_scope(farmer, active_only):
     query = {"farmer_id": farmer["_id"], "result.disease.name": {"$exists": True}}
     if active_only:
         query["farm_id"] = farmer.get("active_farm_id")
+    return query
+
+
+def public_scan(row):
+    return {"id": str(row["_id"]), **{key: row[key] for key in
+            ("detected_at", "result", "language") if key in row}}
+
+
+@router.get("/predictions/history/page")
+async def scan_page(active_only: bool = False, params=Depends(page_params),
+                    farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    return await read_page(db.disease_detections, history_scope(farmer, active_only),
+                           "detected_at", params, public_scan,
+                           projection={"detected_at": 1, "result": 1, "language": 1})
+
+
+@router.get("/predictions/history")
+async def history(active_only: bool = False, farmer=Depends(get_current_farmer), db=Depends(get_db)):
     records = db.disease_detections.find(
-        query,
+        history_scope(farmer, active_only),
         {"_id": 0, "detected_at": 1, "result": 1, "language": 1},
     ).sort("detected_at", -1).limit(30)
     return [record async for record in records]

@@ -8,6 +8,7 @@ from pymongo.errors import DuplicateKeyError
 from app.config import settings
 from app.integrations.copernicus import satellite_image
 from app.repositories.farms import FarmRepository
+from app.repositories.pagination import page_params
 from app.schemas.farm import Boundary, CreateFarm, FarmResponse, PreviewCenter, farm_response
 from app.services.monitoring import BoundaryChanged, MonitoringDisabled, area_acres, refresh_field
 from app.core.auth import get_current_farmer
@@ -22,6 +23,13 @@ router = APIRouter(prefix="/farms")
 async def list_farms(farmer=Depends(get_current_farmer), db=Depends(get_db)):
     farms = FarmRepository(db, farmer["_id"]).list()
     return [farm_response(farm) async for farm in farms]
+
+
+@router.get("/page")
+async def farm_page(focus: str | None = None, params=Depends(page_params),
+                    farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    pinned = parse_id(focus) if focus and params[0] > 1 else None
+    return await FarmRepository(db, farmer["_id"]).page(params, farm_response, pinned)
 
 
 @router.post("", response_model=FarmResponse, status_code=201)

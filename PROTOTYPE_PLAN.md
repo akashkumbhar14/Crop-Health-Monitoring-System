@@ -1,8 +1,8 @@
 # AgroAssist working prototype
 
-**Next — 2A, document database ownership and ID types before any migration.** This is the active checklist. [PLAN.md](PLAN.md) retains the original milestones. See [README.md](README.md) for setup.
+**Next — 2C, shared refresh claims and concurrency.** The 2A and 2B restored-database checks remain open. This is the active checklist. [PLAN.md](PLAN.md) retains the original milestones. See [README.md](README.md) for setup.
 
-Latest local checks after the backend split passed 41 Python tests, 19 mobile tests and two offline Nodemailer tests. The original baseline below is historical. No automatic schedule or live delivery is enabled.
+Phase 2B passed 49 backend and 19 mobile tests. The two offline mail tests last passed in Phase 1. No automatic schedule or live delivery is enabled.
 
 **Finish line** — A farmer on Android can sign in, return after restarting, map a distant sugarcane field, check dated satellite observations, receive an in-app alert when applicable, scan a leaf and revisit a private report. A second farmer cannot see the first farmer’s data. Weather, advice, checkout and community screens work or explain why a service is unavailable. Run the same core journey on desktop web.
 
@@ -21,8 +21,8 @@ Reviewed at source commit `9cb849f`. Checks below describe exactly what was obse
 | Evidence in this checkout | Why it matters | Task |
 |---|---|---|
 | [Farm routes](backend/app/api/v1/routes/farms.py) now delegate data access and monitoring. [FieldMonitor](mobile/src/screens/farms/FieldMonitor.jsx) now delegates editing, search and requests. | Verify gestures on a device in 4A. | 1A–1C |
-| [Orders](backend/app/api/v1/routes/orders.py) use string farmer IDs. Farms and [scans](backend/app/api/v1/routes/predictions.py) use the database ID directly. | A shared query or migration can silently miss existing records. This is a compatibility risk, not proof of lost data. | 2A |
-| Farm listing returns every farm. Scans, orders and community queries stop at 30, 50 and 100 records respectively. | Large lists grow and older items can become unreachable. | 2B |
+| [Order repository](backend/app/repositories/orders.py) now reads legacy strings and ObjectIds, and writes ObjectIds. | Old API instances cannot see new receipts. Avoid mixed writers and verify a real snapshot before rollout. | 2A |
+| Legacy list endpoints have fixed limits or return all farms. New screens use pages of 20. | Deploy the API before the mobile update. | 2B |
 | [Mobile API](mobile/src/constants/api.js) defaults to localhost. [Expo config](mobile/app.json) lacks a permanent Android package ID. | A clean Android build and physical phone connection need explicit setup. | 3A |
 | [Auth context](mobile/src/context/AuthContext.js) uses AsyncStorage on native. | Move session credentials to OS-protected storage and test upgrade and logout. | 3B |
 | Map buttons require zoom 13 for imagery and 15 for pins. Several failures share one generic message. | A disabled control can look broken. The farmer needs an explanation and a recovery action. | 4A |
@@ -64,8 +64,10 @@ mobile/src/
 
 ### 2. Improve data structures and MongoDB reliability
 
-- [ ] **2A** Document each collection’s owner, ID type, timestamps and references. Inspect types and counts on a disposable copy. Choose a canonical owner type with compatible reads. Back up, dry-run and verify per-owner counts, order retries and rollback before changing existing data. Never migrate live data as part of a folder refactor.
-- [ ] **2B** Add bounded pages with stable cursors. Sort histories by timestamp and ID, farms by name key and ID. Preserve older clients during rollout. Check query plans against [existing indexes](backend/app/db/mongodb.py) before adding any. Test equal timestamps and more than one page without gaps or duplicates.
+- [x] **2A.1** [Documented the database](backend/DATABASE.md), added compatible order history and retries, and rehearsed a synthetic conversion and rollback on a disposable copy. All 45 backend tests passed. No existing data was changed.
+- [ ] **2A.2** Before deployment, audit a real backup offline, review conflicts and verify counts, retries and rollback against an isolated MongoDB restore. No backup was available in the backend folder. Never migrate live data during a folder refactor.
+- [x] **2B.1** Added four paged endpoints and Load more controls. Tests covered tied timestamps, pinned farms, scan scope, mixed owner types and community visibility. Expo exports passed for Android, iOS and web. Manual interaction checks remain in 3C.
+- [ ] **2B.2** Compare [candidate indexes](backend/app/db/page_indexes.py) against existing indexes on a restored MongoDB copy. No local MongoDB was listening on port 27017. No live indexes changed.
 - [ ] **2C** Keep the existing date-keyed map and 60-reading limit. Test duplicate observations, stale boundary writes and concurrent refreshes. Add a short-lived per-field refresh claim with expiry and recovery. Two concurrent requests should produce one provider call. Keep the existing small polygon limit and test crossing edges, repeated corners and invalid coordinates.
 
 ### 3. Get Android and authentication working reliably

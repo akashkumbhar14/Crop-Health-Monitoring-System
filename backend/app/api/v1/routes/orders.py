@@ -4,10 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from pymongo import ReturnDocument
 
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
+from app.repositories.orders import OrderRepository
+from app.repositories.pagination import page_params
 
 router = APIRouter(prefix="/orders")
 PRICES = {"prod_1": 850, "prod_2": 320}
@@ -48,17 +49,13 @@ async def place_order(payload: Checkout, farmer=Depends(get_current_farmer), db=
     total = sum(prices[key] * count for key, count in payload.items.items())
     if payload.expected_total != total:
         raise HTTPException(409, "Order total changed")
-    owner = str(farmer["_id"])
+    orders = OrderRepository(db, farmer["_id"])
     delivery = payload.delivery.model_dump()
     # A repeated submission returns the first receipt, including after a lost response.
-    order = await db.orders.find_one_and_update(
-        {"farmer_id": owner, "request_id": str(payload.request_id)},
-        {"$setOnInsert": {
-            "items": payload.items, "prices": prices, "total": total, "delivery": delivery,
-            "payment": "cash_on_delivery", "status": "placed", "created_at": datetime.now(timezone.utc),
-        }},
-        upsert=True, return_document=ReturnDocument.AFTER,
-    )
+    order = await orders.create_once(payload.request_id, {
+        "items": payload.items, "prices": prices, "total": total, "delivery": delivery,
+        "payment": "cash_on_delivery", "status": "placed", "created_at": datetime.now(timezone.utc),
+    })
     if order["items"] != payload.items or order["delivery"] != delivery or order["total"] != total:
         raise HTTPException(409, "Checkout reference already used")
     return public_order(order)
@@ -66,5 +63,10 @@ async def place_order(payload: Checkout, farmer=Depends(get_current_farmer), db=
 
 @router.get("")
 async def recent_orders(farmer=Depends(get_current_farmer), db=Depends(get_db)):
-    cursor = db.orders.find({"farmer_id": str(farmer["_id"])}).sort("created_at", -1).limit(50)
+    cursor = OrderRepository(db, farmer["_id"]).recent()
     return [public_order(doc) async for doc in cursor]
+
+
+@router.get("/page")
+async def order_page(params=Depends(page_params), farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    return await OrderRepository(db, farmer["_id"]).page(params, public_order)

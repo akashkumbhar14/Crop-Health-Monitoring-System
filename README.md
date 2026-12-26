@@ -126,7 +126,7 @@ See [backend/.env.example](backend/.env.example) for all settings. Restart the A
 
 - Place names go to Open-Meteo and map tiles come from OpenStreetMap. Satellite checks send field polygons to Copernicus. The database keeps up to 60 readings per boundary.
 - Upload a clear sugarcane leaf photo in JPEG, PNG or WebP format, up to 8 MB. The bundled DenseNet201 classifier supports Healthy, RedRot and RedRust. It cannot reliably identify unrelated plants. Low-confidence results prompt another photo.
-- The API processes the image in memory. MongoDB stores successful reports, and scan history lists the latest 30. Groq receives text context and preliminary labels, not the image. Avoid personal information in questions.
+- The API processes the image in memory. MongoDB stores successful reports. Select **Load more** to see older scans, orders, farms and community discussions. The app loads 20 at a time. Community search filters loaded discussions only. Groq receives text context and preliminary labels, not the image. Avoid personal information in questions.
 - Cloudinary and OpenAI are unused by the current routes. Optional experimental training dependencies are in [requirements-training.txt](backend/requirements-training.txt).
 - The dashboard checklist is stored on the device. Order receipts and delivery addresses are stored in MongoDB. Payment is collected offline.
 

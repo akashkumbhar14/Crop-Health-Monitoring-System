@@ -3,7 +3,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
-import { community } from '../../services/api'
+import { community, fetchPage } from '../../services/api'
 import Button from '../../components/Button'
 import Card from '../../components/Card'
 import Input from '../../components/Input'
@@ -24,7 +24,7 @@ export default function CommunityScreen() {
   const editor = { ...body, padding: 12, borderWidth: 1, borderRadius: 12, borderColor: colors.border,
     minHeight: 88, marginVertical: 12, textAlignVertical: 'top' }
 
-  async function load(payload, id) {
+  async function load(payload, id, more = false) {
     setBusy(true)
     setFailed(false)
     try {
@@ -32,7 +32,9 @@ export default function CommunityScreen() {
         await community(payload, id)
         if (!id) { setDraft(''); setQuery('') }
       }
-      setFeed(await community())
+      const page = await fetchPage('community', more ? feed.next : null)
+      setFeed({ expert: page.expert, next: page.next,
+        questions: more ? feed.questions.concat(page.items) : page.items })
     } catch {
       setFailed(true)
     } finally {
@@ -61,7 +63,7 @@ export default function CommunityScreen() {
         <Button title={t('Refresh')} variant="outline" loading={busy} onPress={() => load()} />
       </View>
       {failed && <Text accessibilityRole="alert" style={{ color: colors.error }}>{t('Request failed. Try again.')}</Text>}
-      {!failed && !busy && !questions.length && <Text style={body}>{t('No discussions yet.')}</Text>}
+      {!failed && !busy && !questions.length && !feed.next && <Text style={body}>{t('No discussions yet.')}</Text>}
       {questions.map(q => <Card key={q.id}>
         <Text style={{ color: colors.textSecondary }}>{q.created_at.slice(0, 10)} · {t(labels[q.status])}</Text>
         <Text style={{ ...body, fontWeight: '600', marginVertical: 8 }}>{q.text}</Text>
@@ -75,6 +77,7 @@ export default function CommunityScreen() {
             onPress={() => load({ answer: null }, q.id)} />
         </>}
       </Card>)}
+      {feed.next && <Button title={t('Load more')} disabled={busy} onPress={() => load(null, null, true)} />}
     </ScrollView>
   </SafeAreaView>
 }

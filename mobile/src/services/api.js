@@ -95,10 +95,17 @@ export const getMe = async (accessToken) => {
   return res.json()
 }
 
-export async function scanHistory(activeOnly = false) {
-  const response = await privateRequest(BASE_URL + '/api/v1/predictions/history?active_only=' + activeOnly)
-  if (!response.ok) throw new Error('History unavailable')
-  return response.json()
+export async function fetchPage(resource, after, filters = {}) {
+  const params = new URLSearchParams({ limit: '20' })
+  if (after) params.set('after', after)
+  for (const [key, value] of Object.entries(filters)) {
+    if (value != null) params.set(key, String(value))
+  }
+  const response = await privateRequest(BASE_URL + '/api/v1/' + resource + '/page?' + params)
+  if (!response.ok) throw new Error('Page unavailable')
+  const page = await response.json()
+  if (!Array.isArray(page.items)) throw new Error('Invalid page')
+  return page
 }
 
 export const predictDisease = async (imageUri, plantName, userQuery, language, webFile, farmId) => {

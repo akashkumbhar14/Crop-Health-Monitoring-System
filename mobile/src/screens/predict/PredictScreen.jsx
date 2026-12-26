@@ -10,7 +10,7 @@ import {
   TextInput, ActivityIndicator
 } from 'react-native'
 import Button from '../../components/Button'
-import { predictDisease, scanHistory } from '../../services/api'
+import { predictDisease, fetchPage } from '../../services/api'
 import { launchImageLibrary, launchCamera } from '../../services/imagePicker'
 
 const PLANTS = [
@@ -41,6 +41,19 @@ function FieldScan({ farmer, navigation }) {
   const [plant, setPlant] = useState('sugarcane')
 
   const [history, setHistory] = useState(null)
+  const [reading, setReading] = useState(false)
+
+  async function loadHistory(activeOnly, after = null) {
+    setReading(true)
+    try {
+      const page = await fetchPage('predictions/history', after, { active_only: activeOnly })
+      setHistory({ activeOnly, next: page.next, items: after ? history.items.concat(page.items) : page.items })
+    } catch {
+      notify('Error', 'Request failed. Try again.')
+    } finally {
+      setReading(false)
+    }
+  }
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -215,19 +228,16 @@ function FieldScan({ farmer, navigation }) {
           )}
         </TouchableOpacity>
 
-        {farmer.active_farm_id && <Button title={farmer.farm.name + ' · ' + t('Scan history')} onPress={async () => {
-          try { setHistory(await scanHistory(true)) }
-          catch { notify('Error', 'Request failed. Try again.') }
-        }} />}
-        <Button title={t('All scans')} variant="outline" onPress={async () => {
-          try { setHistory(await scanHistory()) }
-          catch { notify('Error', 'Request failed. Try again.') }
-        }} />
-        {history?.length === 0 && <Text style={styles.sectionLabel}>{t('No saved scans.')}</Text>}
-        {history?.map(item => <Button key={item.detected_at} variant="outline"
+        {farmer.active_farm_id && <Button title={farmer.farm.name + ' · ' + t('Scan history')}
+          disabled={reading} onPress={() => loadHistory(true)} />}
+        <Button title={t('All scans')} variant="outline" disabled={reading} onPress={() => loadHistory(false)} />
+        {history?.items.length === 0 && <Text style={styles.sectionLabel}>{t('No saved scans.')}</Text>}
+        {history?.items.map(item => <Button key={item.id} variant="outline"
           style={{ marginTop: 8 }}
           title={item.detected_at.slice(0, 10) + ' · ' + t(item.result.disease.name) + ' · ' + item.result.disease.confidence}
           onPress={() => navigation.navigate('Result', item)} />)}
+        {history?.next && <Button title={t('Load more')} loading={reading}
+          onPress={() => loadHistory(history.activeOnly, history.next)} />}
       </ScrollView>
     </View>
   )

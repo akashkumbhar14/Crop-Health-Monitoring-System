@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.config import settings
 from app.core.auth import get_current_farmer
 from app.db.mongodb import get_db
+from app.repositories.pagination import page_params, read_page
 
 router = APIRouter(prefix="/community")
 
@@ -34,17 +35,32 @@ async def ask(payload: Question, farmer=Depends(get_current_farmer), db=Depends(
     return {"status": "pending"}
 
 
-@router.get("")
-async def feed(farmer=Depends(get_current_farmer), db=Depends(get_db)):
-    expert = is_expert(farmer)
+def visible_questions(farmer, expert):
     criteria = [{"status": "published"}, {"farmer_id": farmer["_id"]}]
     if expert:
         criteria.append({"status": "pending"})
-    questions = []
-    async for item in db.questions.find({"$or": criteria}).sort("created_at", -1).limit(100):
-        questions.append({"id": str(item["_id"]), "text": item["text"], "status": item["status"],
-                          "language": item["language"], "answer": item.get("answer"),
-                          "created_at": item["created_at"], "mine": farmer["_id"] == item["farmer_id"]})
+    return {"$or": criteria}
+
+
+def public_question(item, farmer):
+    return {"id": str(item["_id"]), "text": item["text"], "status": item["status"],
+            "language": item["language"], "answer": item.get("answer"),
+            "created_at": item["created_at"], "mine": farmer["_id"] == item["farmer_id"]}
+
+
+@router.get("/page")
+async def question_page(params=Depends(page_params), farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    expert = is_expert(farmer)
+    page = await read_page(db.questions, visible_questions(farmer, expert), "created_at",
+                           params, lambda row: public_question(row, farmer))
+    return {**page, "expert": expert}
+
+
+@router.get("")
+async def feed(farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    expert = is_expert(farmer)
+    cursor = db.questions.find(visible_questions(farmer, expert)).sort("created_at", -1).limit(100)
+    questions = [public_question(row, farmer) async for row in cursor]
     return {"expert": expert, "questions": questions}
 
 

@@ -1,4 +1,5 @@
 {
+  "Load more": {"marathi": "आणखी दाखवा", "hindi": "और दिखाएँ"},
   "Tap to drop a pin. Drag pins to adjust or drag the map to move.": {"marathi": "पिन ठेवण्यासाठी टॅप करा. बदलासाठी पिन किंवा नकाशा ओढा.", "hindi": "पिन लगाने के लिए टैप करें। पिन या नक्शा खींचकर बदलें।"},
   "Tap the map to zoom in, then tap each corner.": {"marathi": "नकाशा मोठा करण्यासाठी टॅप करा, मग प्रत्येक कोपऱ्यावर टॅप करा.", "hindi": "ज़ूम करने के लिए नक्शे पर टैप करें, फिर हर कोने पर टैप करें।"},
   "Satellite": {"marathi": "उपग्रह", "hindi": "उपग्रह"},

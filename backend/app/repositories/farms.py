@@ -1,4 +1,5 @@
 from pymongo import ReturnDocument
+from app.repositories.pagination import read_page
 
 
 class FarmRepository:
@@ -8,6 +9,18 @@ class FarmRepository:
 
     def list(self):
         return self.fields.find({"farmer_id": self.owner}).sort("name_key", 1)
+
+    async def page(self, params, render, focus):
+        scope = {"farmer_id": self.owner}
+        if focus:
+            scope["_id"] = {"$ne": focus}
+        limit, after = params
+        pinned = await self.get(focus) if focus and not after else None
+        page = await read_page(self.fields, scope, "name_key", (limit - int(bool(pinned)), after),
+                               render, direction=1)
+        if pinned:
+            page["items"].insert(0, render(pinned))
+        return page
 
     async def create(self, data):
         farm = {**data, "farmer_id": self.owner, "name_key": data["name"].casefold()}

@@ -9,7 +9,7 @@ import Input from '../../components/Input'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
-import { activateFarm, farms, getMe } from '../../services/api'
+import { activateFarm, farms, getMe, fetchPage } from '../../services/api'
 
 const initial = { name: '', crop_type: '', area_acres: '' }
 
@@ -25,14 +25,25 @@ export default function FarmsScreen({ navigation, route }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  async function load() {
+  const [next, setNext] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const focus = React.useRef(route.params?.focusId || farmer.active_farm_id)
+
+  async function load(more = false) {
+    setLoading(true)
     setLoadFailed(false)
     try {
-      const list = await farms()
-      const first = route.params?.focusId || farmer.active_farm_id
-      setFields(list.sort((a, b) => Number(b.id === first) - Number(a.id === first)))
+      const page = await fetchPage('farms', more ? next : null, { focus: focus.current })
+      setNext(page.next)
+      setFields(old => {
+        if (!more) return page.items
+        const seen = new Set(old.map(field => field.id))
+        return old.concat(page.items.filter(field => !seen.has(field.id)))
+      })
     } catch {
       setLoadFailed(true)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -92,7 +103,7 @@ export default function FarmsScreen({ navigation, route }) {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Button title={t('Go back')} variant="outline" onPress={() => navigation.goBack()} style={styles.back} />
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>{t('My Farms')}</Text>
-        {loadFailed ? <Button title={t('Retry')} onPress={load} /> : fields === null ? (
+        {loadFailed && !fields ? <Button title={t('Retry')} onPress={() => load()} /> : fields === null ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <>
@@ -114,6 +125,8 @@ export default function FarmsScreen({ navigation, route }) {
                 <FieldMonitor initialEdit={route.params?.focusId === farm.id && !farm.boundary} farm={farm} onChange={syncField} />
               </Card>
             ))}
+            {next && <Button title={t(loadFailed ? 'Retry' : 'Load more')} loading={loading}
+              variant="outline" onPress={() => load(true)} />}
             <Card>
               <Text style={[styles.subtitle, { color: colors.textPrimary }]}>{t('Register a field')}</Text>
               <Input label={t('Farm name')} value={draft.name} onChangeText={name => setDraft(current => ({ ...current, name }))} />
