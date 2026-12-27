@@ -43,6 +43,15 @@ class LoginSetupTests(unittest.TestCase):
         self.check = self.service.verification_checks.create
         self.send.return_value = SimpleNamespace(status="pending", sid="VE-test")
 
+    def test_formatted_indian_number_and_provider_restriction(self):
+        error = RuntimeError("recipient restricted")
+        error.code = 21608
+        self.send.side_effect = error
+        response = self.client.post("/send-otp", json={"phone": "+91 98765-43210"})
+        self.assertEqual(response.status_code, 403)
+        self.send.assert_called_once_with(to=self.phone, channel="sms")
+        self.assertEqual(self.verify().status_code, 400)
+
     def request_code(self):
         return self.client.post("/send-otp", json={"phone": self.phone})
 

@@ -1,5 +1,6 @@
+import PlantLoader from './PlantLoader'
 import React from 'react'
-import { View, ActivityIndicator, Text, StyleSheet } from 'react-native'
+import { View, Text, StyleSheet } from 'react-native'
 import { useTheme } from '../context/ThemeContext'
 import { useLanguage } from '../context/LanguageContext'
 import { TYPE, SPACE } from '../constants/theme'
@@ -10,7 +11,7 @@ export function StatusPanel({ message, loading, onRetry }) {
   const { t } = useLanguage()
   return (
     <View accessibilityLiveRegion="polite" style={[styles.box, { backgroundColor: colors.backgroundCard, borderColor: colors.borderLight }]}>
-      {loading && <ActivityIndicator size="large" color={colors.primary} />}
+      {loading && <PlantLoader size="large" color={colors.primary} />}
       <Text style={[TYPE.body, { color: colors.textSecondary, textAlign: 'center' }]}>{message || t('Please wait...')}</Text>
       {!loading && onRetry && <Button title={t('Retry')} variant="outline" onPress={onRetry} />}
     </View>

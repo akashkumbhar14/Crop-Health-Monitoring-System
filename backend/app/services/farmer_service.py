@@ -18,6 +18,7 @@ def _serialize_farmer(doc: dict) -> dict | None:
     if doc is None:
         return None
     doc = dict(doc)
+    doc.pop("password_hash", None)
     doc["id"] = str(doc.pop("_id"))
     return doc
 
@@ -31,6 +32,9 @@ class FarmerService:
         """Returns farmer document or None if not found."""
         doc = await self.col.find_one({"phone": phone})
         return _serialize_farmer(doc) if doc else None
+
+    async def get_by_email(self, email: str):
+        return _serialize_farmer(await self.col.find_one({"email": email, "email_verified": True}))
 
     async def get_by_id(self, farmer_id: str) -> dict | None:
         """Returns farmer document by ID or None."""
@@ -91,14 +95,14 @@ class FarmerService:
             raise HTTPException(404, "Field not found")
         return await self.profile(_serialize_farmer(current))
 
-    async def create_farmer(self, phone: str) -> dict:
+    async def create_farmer(self, phone: str | None, *, email: str | None = None) -> dict:
         """
         Creates minimal farmer record on first OTP verification.
         Profile completed in second step via complete_profile.
         """
         now = datetime.now(timezone.utc)
         doc = {
-            "phone": phone,
+            **({"email": email, "email_verified": True} if email else {"phone": phone}),
             "name": None,
             "language": "english",
             "farm": None,
@@ -126,10 +130,17 @@ class FarmerService:
             "updated_at": datetime.now(timezone.utc),
         }
 
+        query = {"_id": ObjectId(farmer_id)}
+        if data.password is not None:
+            from app.core.passwords import hash_password
+            query.update({"email": data.email, "email_verified": True,
+                          "is_profile_complete": False, "password_hash": {"$exists": False}})
+            update_data["password_hash"] = await hash_password(data.password)
+
         if data.farm:
             update_data["farm"] = data.farm.model_dump(exclude_none=True)
 
-        return await self._update({"_id": ObjectId(farmer_id)}, {"$set": update_data})
+        return await self._update(query, {"$set": update_data})
 
     async def update_profile(self, farmer_id: str, data: UpdateProfileRequest) -> dict:
         fields = data.model_dump(exclude_none=True)

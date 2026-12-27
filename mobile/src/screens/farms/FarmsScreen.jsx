@@ -1,6 +1,7 @@
+import PlantLoader from '../../components/PlantLoader'
 import { cropLabel } from '../../constants/crops'
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native'
+import { ScrollView, StyleSheet, Text } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import FieldMonitor from './FieldMonitor'
 import Button from '../../components/Button'
@@ -104,7 +105,7 @@ export default function FarmsScreen({ navigation, route }) {
         <Button title={t('Go back')} variant="outline" onPress={() => navigation.goBack()} style={styles.back} />
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.textPrimary }]}>{t('My Farms')}</Text>
         {loadFailed && !fields ? <Button title={t('Retry')} onPress={() => load()} /> : fields === null ? (
-          <ActivityIndicator color={colors.primary} />
+          <PlantLoader color={colors.primary} />
         ) : (
           <>
             {fields.length === 0 && <Text style={{ color: colors.textMuted }}>{t('No registered fields yet.')}</Text>}
@@ -116,7 +117,7 @@ export default function FarmsScreen({ navigation, route }) {
                 <Text style={{ color: colors.textSecondary }}>{t(cropLabel(farm.crop_type))} · {farm.area_acres.toLocaleString(locale)} {t(farm.area_acres === 1 ? 'acre' : 'acres')}</Text>
                 {farmer.active_farm_id === farm.id ? (
                   <Text accessibilityLiveRegion="polite" style={{ color: colors.primary, marginTop: 12, fontWeight: '700' }}>
-                    ✓ {t('Active farm')}
+                    {t('Active farm')}
                   </Text>
                 ) : (
                   <Button title={t('Use this farm')} style={{ marginTop: 12 }}

@@ -1,6 +1,7 @@
+import PlantLoader from '../components/PlantLoader'
 import React, { useEffect, useState } from 'react'
 import {
-  ActivityIndicator, Image, Linking, Pressable, RefreshControl, ScrollView,
+  Image, Linking, Pressable, RefreshControl, ScrollView,
   StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native'
 import { useLanguage } from '../context/LanguageContext'
@@ -34,7 +35,7 @@ function News({ news, wide }) {
           </Pressable>
         )}
       </View>
-      {news.loading ? <ActivityIndicator color={colors.primary} /> : !news.data?.length ?
+      {news.loading ? <PlantLoader size={36} color={colors.primary} /> : !news.data?.length ?
         <StatusPanel message={t('News is unavailable right now.')} onRetry={news.retry} /> :
         <View style={[s.newsGrid, wide && s.horizontal]}>
           {news.data.slice(0, expanded ? undefined : limit).map(item => (
@@ -104,7 +105,7 @@ export default function HomeScreen({ navigation }) {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh')} disabled={refreshing}
           onPress={refresh} style={[s.refresh, { backgroundColor: colors.backgroundCard, borderColor: colors.border }]}>
-          {refreshing ? <ActivityIndicator color={colors.primary} /> : <Icon name="refresh" color={colors.primary} size={20} />}
+          {refreshing ? <PlantLoader color={colors.primary} /> : <Icon name="refresh" color={colors.primary} size={20} />}
           {wide && <Text style={[TYPE.label, { color: colors.primary }]}>{t('Refresh')}</Text>}
         </Pressable>
       </View>

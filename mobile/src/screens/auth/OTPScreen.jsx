@@ -1,25 +1,33 @@
+import PlantLoader from '../../components/PlantLoader'
+import Icon from '../../components/Icon'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity,
-  ScrollView, StatusBar, Platform, ActivityIndicator
+  ScrollView, StatusBar, Platform
 } from 'react-native'
-import { verifyOTP, sendOTP } from '../../services/api'
+import Input from '../../components/Input'
+import { validPassword } from '../../services/login'
+import { verifyOTP, sendOTP, resetPassword } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 
 export default function OTPScreen({ navigation, route }) {
   const { t, notify, language, locale } = useLanguage()
   const styles = useThemedStyles(baseStyles)
   const { dark } = useTheme()
-  const { phone } = route.params
+  const { phone, reset = false } = route.params
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const email = phone.includes('@')
+  const cooldown = email ? 60 : 30
   const [delivery, setDelivery] = useState(route.params.delivery)
   const [resending, setResending] = useState(false)
   const { login } = useAuth()
   const [otp, setOtp] = useState('')
   const [loading, setLoading] = useState(false)
-  const [timer, setTimer] = useState(30)
+  const [timer, setTimer] = useState(cooldown)
   const input = useRef(null)
 
   useEffect(() => {
@@ -39,6 +47,15 @@ export default function OTPScreen({ navigation, route }) {
     }
     setLoading(true)
     try {
+      if (reset) {
+        if (!validPassword(password)) return notify('Error', 'Use 12 to 128 characters.')
+        if (password !== confirm) return notify('Error', 'Passwords do not match.')
+        const result = await resetPassword(phone, otpStr, password)
+        if (!result.message) return notify('Error', result.status === 400 ? 'Invalid OTP' : 'Verification unavailable. Try again.')
+        navigation.goBack()
+        notify('AgroAssist', 'Password updated. Sign in again.')
+        return
+      }
       const res = await verifyOTP(phone, otpStr)
       if (res.access_token) {
         await login(res.access_token, res.refresh_token)
@@ -57,13 +74,13 @@ export default function OTPScreen({ navigation, route }) {
     if (timer > 0 || resending || loading) return
     setResending(true)
     try {
-      const res = await sendOTP(phone)
+      const res = await sendOTP(phone, language, reset)
       if (!res.message) {
-        notify('Error', res.status === 429 ? 'Wait 30 seconds before requesting another code.' : 'Failed to send OTP')
+        notify('Error', res.status === 429 ? 'Too many requests. Try again later.' : 'Delivery unavailable. Try the other login method.')
         return
       }
       setDelivery(res.delivery)
-      setTimer(30)
+      setTimer(cooldown)
       setOtp('')
       input.current?.focus()
     } catch {
@@ -78,20 +95,20 @@ export default function OTPScreen({ navigation, route }) {
       <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.inner, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
 
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={6} style={styles.backBtn}
           accessibilityRole="button" accessibilityLabel={t('Go back')}>
-          <Text style={styles.backIcon}>←</Text>
+          <Icon name="back" size={21} />
         </TouchableOpacity>
 
         <View style={styles.heroSection}>
           <View style={styles.iconCircle}>
-            <Text style={styles.iconEmoji}>📱</Text>
+            <Icon name={email ? 'mail' : 'phone'} size={34} />
           </View>
-          <Text style={styles.title}>{t("Verify OTP")}</Text>
-          <Text style={styles.subtitle}>{t(delivery === 'console'
+          <Text style={styles.title}>{t(reset ? 'Reset password' : 'Verify OTP')}</Text>
+          <Text style={styles.subtitle}>{t(delivery === 'preview' ? 'Demo code: 123456' : delivery === 'console'
             ? 'Local test. Enter the code from the backend terminal.'
-            : process.env.EXPO_PUBLIC_DEMO === 'true' ? 'Demo code: 123456' : 'Enter the 6-digit code sent to')}</Text>
-          <Text style={styles.phone}>{phone}</Text>
+            : reset ? 'If registered, a reset code will be sent to' : 'Enter the 6-digit code sent to')}</Text>
+          <Text style={styles.phone}>{email ? phone.replace(/^(.).*@/, '$1•••@') : phone}</Text>
         </View>
 
         <View style={styles.card}>
@@ -104,6 +121,12 @@ export default function OTPScreen({ navigation, route }) {
             style={styles.otpBox}
           />
 
+          {reset && <>
+            <Input label={t('New password')} placeholder={t('Use 12 to 128 characters.')} secureTextEntry
+              value={password} onChangeText={setPassword} style={{ marginTop: 16 }} />
+            <Input label={t('Confirm password')} secureTextEntry value={confirm}
+              onChangeText={setConfirm} onSubmitEditing={handleVerify} />
+          </>}
           <TouchableOpacity
             onPress={handleVerify}
             disabled={loading || resending}
@@ -111,8 +134,8 @@ export default function OTPScreen({ navigation, route }) {
             activeOpacity={0.85}
           >
             {loading
-              ? <ActivityIndicator color="#fff" size="small" />
-              : <Text style={styles.verifyBtnText}>{t("Verify OTP")}</Text>
+              ? <PlantLoader color="#fff" size="small" />
+              : <Text style={styles.verifyBtnText}>{t(reset ? 'Reset password' : 'Verify OTP')}</Text>
             }
           </TouchableOpacity>
 
@@ -127,7 +150,7 @@ export default function OTPScreen({ navigation, route }) {
         </View>
 
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.changeBtn}>
-          <Text style={styles.changeBtnText}>{t("Change Number")}</Text>
+          <Text style={styles.changeBtnText}>{t(email ? 'Change email' : 'Change Number')}</Text>
         </TouchableOpacity>
 
       </ScrollView>
@@ -156,11 +179,6 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backIcon: {
-    fontSize: 22,
-    color: '#1A3A1A',
-    fontWeight: '600',
-  },
   heroSection: {
     alignItems: 'center',
     paddingVertical: 20,
@@ -174,7 +192,6 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
-  iconEmoji: { fontSize: 36 },
   title: {
     fontSize: 26,
     fontWeight: '700',

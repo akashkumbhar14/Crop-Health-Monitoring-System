@@ -1,40 +1,65 @@
+import PlantLoader from '../../components/PlantLoader'
+import BrandMark from '../../components/BrandMark'
+import Icon from '../../components/Icon'
 import { useLanguage } from '../../context/LanguageContext'
-import { useTheme } from '../../context/ThemeContext'
-import { useThemedStyles } from '../../context/ThemeContext'
+import { useTheme, useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, Alert, KeyboardAvoidingView,
-  Platform, StatusBar, SafeAreaView
+  TouchableOpacity, TextInput, KeyboardAvoidingView,
+  Platform, StatusBar
 } from 'react-native'
-import { COLORS, SIZES, FONTS, RADIUS } from '../../constants/theme'
-import Button from '../../components/Button'
-import { sendOTP } from '../../services/api'
+import { COLORS } from '../../constants/theme'
+import Input from '../../components/Input'
+import { useAuth } from '../../context/AuthContext'
+import { indianMobile } from '../../services/login'
+import { sendOTP, passwordLogin } from '../../services/api'
 
 export default function PhoneScreen({ navigation }) {
-  const { t, notify, language, locale } = useLanguage()
+  const { t, notify, language } = useLanguage()
   const styles = useThemedStyles(baseStyles)
-  const { dark } = useTheme()
+  const { dark, colors } = useTheme()
+  const { login } = useAuth()
+  const [usePassword, setUsePassword] = useState(false)
+  const [password, setPassword] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [byEmail, setByEmail] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [focused, setFocused] = useState(false)
 
-  const handleSendOTP = async () => {
+  const submit = () => handleSubmit(false)
+  const handleSubmit = async reset => {
     if (loading) return
-    if (!/^[6-9][0-9]{9}$/.test(phone)) {
+    if (byEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Enter a valid email address')
+      return
+    }
+    if (!byEmail && !/^[6-9][0-9]{9}$/.test(phone)) {
       setError('Please enter a valid phone number')
       return
     }
     setError('')
     setLoading(true)
     try {
-      const formatted = `+91${phone}`
-      const res = await sendOTP(formatted)
+      const formatted = byEmail ? email.trim().toLowerCase() : `+91${phone}`
+      if (usePassword && !reset) {
+        if (!password) return setError('Enter your password')
+        const result = await passwordLogin(formatted, password)
+        if (result.access_token) return await login(result.access_token, result.refresh_token)
+        return setError(result.status === 429 ? 'Too many requests. Try again later.' :
+          [401, 422].includes(result.status) ? 'Incorrect email or password.' : 'Sign-in unavailable. Try again.')
+      }
+      const res = await sendOTP(formatted, language, reset)
       if (res.message) {
-        navigation.navigate('OTP', { phone: formatted, delivery: res.delivery })
+        setPassword('')
+        navigation.navigate('OTP', { phone: formatted, delivery: res.delivery, reset })
       } else {
-        notify('Error', res.status === 429 ? 'Wait 30 seconds before requesting another code.' : 'Failed to send OTP')
+        notify('Error', res.status === 429 ? 'Too many requests. Try again later.' :
+          res.status === 403 && !byEmail ? 'SMS unavailable for this number. Try email.' :
+          res.status === 503 ? 'Delivery unavailable. Try the other login method.' :
+          byEmail && res.status === 422 ? 'Enter a valid email address' : 'Failed to send OTP')
       }
     } catch (e) {
       notify('Error', 'Network error. Please check your connection.')
@@ -57,63 +82,102 @@ export default function PhoneScreen({ navigation }) {
         >
           {/* Hero */}
           <View style={styles.heroSection}>
-            <View style={styles.logoCircle}>
-              <Text style={styles.logoEmoji}>🌿</Text>
-            </View>
+            <View style={{ marginBottom: 14 }}><BrandMark size={82} /></View>
             <Text style={styles.appName}>AgroAssist</Text>
             <Text style={styles.tagline}>{t("Smart Crop Health Monitoring")}</Text>
           </View>
 
           {/* Card */}
           <View style={styles.card}>
-            <Text style={styles.cardLabel}>{t("Enter Mobile Number")}</Text>
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: 20 }}>
+              {[true, false].map(mode => {
+                const selected = mode === byEmail
+                return <TouchableOpacity key={String(mode)} accessibilityRole="tab"
+                  accessibilityState={{ selected }} disabled={loading}
+                  onPress={() => { setByEmail(mode); setUsePassword(false); setPassword(''); setError(''); setFocused(false) }}
+                  style={{ flex: 1, alignItems: 'center', padding: 12, borderRadius: 12,
+                    backgroundColor: selected ? '#286534' : dark ? '#243C32' : '#EBF3EB' }}>
+                  <Text style={{ fontWeight: '700', color: selected ? '#fff' : dark ? '#D9EBDD' : '#285635' }}>
+                    {t(mode ? 'Email' : 'Mobile')}
+                  </Text>
+                </TouchableOpacity>
+              })}
+            </View>
+            <Text style={styles.cardLabel}>{t(byEmail ? 'Email address' : 'Enter Mobile Number')}</Text>
 
             <View style={[styles.phoneRow, focused && styles.phoneRowFocused, error ? styles.phoneRowError : null]}>
+              {byEmail ? <TextInput key="email" value={email} editable={!loading}
+                onChangeText={value => { setEmail(value); setError('') }}
+                accessibilityLabel={t('Email address')} autoComplete="email"
+                autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+                onSubmitEditing={submit} placeholder="farmer@example.com"
+                placeholderTextColor={COLORS.textMuted} maxLength={254}
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+                style={styles.phoneInput} /> : <>
               <View style={styles.countryCode}>
-                <Text style={styles.flag}>🇮🇳</Text>
+                <Icon name="phone" size={16} />
                 <Text style={styles.countryCodeText}>+91</Text>
               </View>
               <View style={styles.divider} />
               <TextInput
-                value={phone}
-                onChangeText={(t) => { setPhone(t.replace(/[^0-9]/g, '')); setError('') }}
+                value={phone} editable={!loading}
+                onChangeText={(t) => { setPhone(indianMobile(t)); setError('') }}
                 accessibilityLabel={t("Enter Mobile Number")}
                 autoComplete="tel-national"
-                onSubmitEditing={handleSendOTP}
+                onSubmitEditing={submit}
                 placeholder="98765 43210"
                 placeholderTextColor={COLORS.textMuted}
                 keyboardType="phone-pad"
-                maxLength={10}
+                maxLength={24}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 style={styles.phoneInput}
               />
+              </>}
             </View>
+            {usePassword ? <>
+              <Input label={t('Password')} secureTextEntry value={password}
+                onChangeText={value => { setPassword(value); setError('') }}
+                onSubmitEditing={submit} style={{ marginBottom: 0 }} />
+              <TouchableOpacity accessibilityRole="button" disabled={loading}
+                onPress={() => handleSubmit(true)} style={{ paddingVertical: 12, alignSelf: 'flex-end' }}>
+                <Text style={{ color: colors.primary, fontWeight: '600' }}>{t('Forgot password?')}</Text>
+              </TouchableOpacity>
+            </> : <Text style={{ color: colors.textSecondary, marginBottom: 16, fontSize: 13 }}>
+              {t('Verify with a code to sign in or create an account.')}
+            </Text>}
             {error ? <Text style={styles.errorText}>{t(error)}</Text> : null}
 
             <TouchableOpacity
-              onPress={handleSendOTP}
+              onPress={submit}
               disabled={loading}
               style={[styles.sendBtn, loading && styles.sendBtnDisabled]}
               activeOpacity={0.85}
             >
               {loading ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <PlantLoader color="#fff" size="small" />
               ) : (
-                <Text style={styles.sendBtnText}>{t("Send OTP  →")}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={styles.sendBtnText}>{t(usePassword ? 'Sign in' : 'Send OTP')}</Text><Icon name="arrow" size={17} color="#fff" /></View>
               )}
             </TouchableOpacity>
+            {byEmail && <TouchableOpacity accessibilityRole="button" disabled={loading}
+              style={{ paddingTop: 18, alignItems: 'center' }}
+              onPress={() => { setUsePassword(!usePassword); setPassword(''); setError('') }}>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>
+                {t(usePassword ? 'Use a code or create an account' : 'Sign in with password')}
+              </Text>
+            </TouchableOpacity>}
           </View>
 
           {/* Feature Pills */}
           <View style={styles.pillsRow}>
             {[
-              { icon: '🌾', text: 'AI Detection' },
-              { icon: '🌤', text: 'Weather' },
-              { icon: '🌐', text: 'Multilingual' },
+              { icon: 'wheat', text: 'AI Detection' },
+              { icon: 'cloud', text: 'Weather' },
+              { icon: 'globe', text: 'Multilingual' },
             ].map((f, i) => (
               <View key={i} style={styles.pill}>
-                <Text style={styles.pillIcon}>{f.icon}</Text>
+                <Icon name={f.icon} size={16} />
                 <Text style={styles.pillText}>{t(f.text)}</Text>
               </View>
             ))}
@@ -124,7 +188,6 @@ export default function PhoneScreen({ navigation }) {
   )
 }
 
-import { TextInput, ActivityIndicator } from 'react-native'
 
 const baseStyles = StyleSheet.create({
   root: {
@@ -145,16 +208,6 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 36,
   },
-  logoCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#2E6B2E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  logoEmoji: { fontSize: 36 },
   appName: {
     fontSize: 28,
     fontWeight: '700',
@@ -211,7 +264,6 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 14,
     gap: 4,
   },
-  flag: { fontSize: 18 },
   countryCodeText: {
     fontSize: 15,
     fontWeight: '600',
@@ -281,7 +333,6 @@ const baseStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 1,
   },
-  pillIcon: { fontSize: 14 },
   pillText: {
     fontSize: 12,
     color: '#2E6B2E',

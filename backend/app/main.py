@@ -1,4 +1,6 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
@@ -54,6 +56,14 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.debug_enabled else None,
     lifespan=lifespan,
 )
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # FastAPI's default 422 payload echoes raw inputs, including credentials.
+    if "/auth/" in request.url.path:
+        return JSONResponse(status_code=422, content={"detail": "Check your login or profile details."})
+    return await request_validation_exception_handler(request, exc)
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,6 +1,8 @@
+import PlantLoader from '../components/PlantLoader'
+import BrandMark from '../components/BrandMark'
 import React, { createContext, useContext, useState } from 'react'
 import {
-  ActivityIndicator, Modal, Pressable, ScrollView, StatusBar,
+  Modal, Pressable, ScrollView, StatusBar,
   StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -22,7 +24,7 @@ function Brand({ compact }) {
   const { colors } = useTheme()
   return (
     <View style={styles.row}>
-      <View style={styles.logo}><Icon name="sprout" size={24} color="#EDFFD9" /></View>
+      <BrandMark size={36} />
       {!compact && <Text style={[styles.brand, { color: colors.primary }]}>AgroAssist</Text>}
     </View>
   )
@@ -77,7 +79,7 @@ function Menu({ menu, close, alerts, inset }) {
               </View>
             )) : <Text style={[TYPE.body, { color: colors.textMuted }]}>{t('No alerts yet')}</Text>}
           </ScrollView>
-          {changing && <ActivityIndicator color={colors.primary} />}
+          {changing && <PlantLoader color={colors.primary} />}
           {error && <Text accessibilityRole="alert" style={{ color: colors.error }}>{t('Failed to update profile')}</Text>}
         </View>
       </View>

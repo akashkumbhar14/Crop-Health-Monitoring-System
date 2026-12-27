@@ -1,5 +1,5 @@
 import { ScanProvider } from '../context/ScanContext'
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
@@ -8,7 +8,6 @@ import LoadingOverlay from '../components/LoadingOverlay'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 
-// Import the animated splash screen wrapper setup
 import SplashScreen from '../screens/SplashScreen'
 
 import PhoneScreen from '../screens/auth/PhoneScreen'
@@ -81,13 +80,16 @@ export default function AppNavigator() {
   
   const { dark } = useTheme()
   const [isSplashLoading, setIsSplashLoading] = useState(true)
-  if (isSplashLoading) return <SplashScreen onAnimationComplete={() => setIsSplashLoading(false)} />
-  if (loading) return <LoadingOverlay />
-
+  const finishSplash = useCallback(() => setIsSplashLoading(false), [])
   return (
-    <NavigationContainer theme={dark ? DarkTheme : DefaultTheme}>
-      {farmer?.is_profile_complete ? <ScanProvider key={farmer.id}><AppStack /></ScanProvider> : farmer ? <ProfileSetupStack /> : <AuthStack />}
-    </NavigationContainer>
+    <>
+      {loading ? (!isSplashLoading && <LoadingOverlay />) : (
+        <NavigationContainer theme={dark ? DarkTheme : DefaultTheme}>
+          {farmer?.is_profile_complete ? <ScanProvider key={farmer.id}><AppStack /></ScanProvider> : farmer ? <ProfileSetupStack /> : <AuthStack />}
+        </NavigationContainer>
+      )}
+      {isSplashLoading && <SplashScreen loading={loading} onAnimationComplete={finishSplash} />}
+    </>
   )
 }
 

@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     TWILIO_VERIFY_SERVICE_SID: str = ""
     OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms", "disabled"] = "twilio_verify"
     TWILIO_PHONE_NUMBER: str = ""
+    EMAIL_OTP_TRANSPORT: Literal["disabled", "smtp"] = "disabled"
+    MAIL_FROM: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
 
     COPERNICUS_CLIENT_ID: str = ""
     COPERNICUS_CLIENT_SECRET: str = ""

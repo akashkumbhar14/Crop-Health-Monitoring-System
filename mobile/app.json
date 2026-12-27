@@ -5,16 +5,38 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "platforms": ["ios", "android", "web"],
-    "plugins": ["expo-secure-store"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "plugins": [
+      "expo-secure-store"
+    ],
     "android": {
       "package": "com.agroassist.crophealth",
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/icons/Adaptive.png",
+        "backgroundColor": "#07473D"
+      }
+    },
+    "icon": "./src/assets/icons/Logo.png",
+    "web": {
+      "favicon": "./src/assets/icons/Favicon.png"
+    },
+    "splash": {
+      "image": "./src/assets/icons/Adaptive.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#07473D"
     }
   }
 }

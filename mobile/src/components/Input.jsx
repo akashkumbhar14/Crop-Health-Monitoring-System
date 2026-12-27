@@ -1,9 +1,12 @@
+import { useLanguage } from '../context/LanguageContext'
+import Icon from './Icon'
 import { useTheme } from '../context/ThemeContext'
 import React, { useState } from 'react'
 import { View, TextInput, Text, StyleSheet, TouchableOpacity } from 'react-native'
 import { COLORS, RADIUS, SIZES, FONTS } from '../constants/theme'
 
 export default function Input({ label, value, onChangeText, placeholder, secureTextEntry, keyboardType, autoCapitalize, error, icon, style, inputStyle, onSubmitEditing, returnKeyType }) {
+  const { t } = useLanguage()
   const { colors } = useTheme()
   const [focused, setFocused] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -25,6 +28,7 @@ export default function Input({ label, value, onChangeText, placeholder, secureT
           placeholder={placeholder}
           accessibilityLabel={label || placeholder}
           placeholderTextColor={colors.textMuted}
+          autoCorrect={secureTextEntry ? false : undefined}
           secureTextEntry={secureTextEntry && !showPassword}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize || 'none'}
@@ -33,8 +37,9 @@ export default function Input({ label, value, onChangeText, placeholder, secureT
           style={[styles.input, { color: colors.textPrimary }, inputStyle]}
         />
         {secureTextEntry && (
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-            <Text style={styles.eyeText}>{showPassword ? '🙈' : '👁'}</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(showPassword ? 'Hide password' : 'Show password')}
+            onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+            <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
           </TouchableOpacity>
         )}
       </View>
@@ -60,6 +65,5 @@ const styles = StyleSheet.create({
   iconWrap: { marginRight: 10 },
   input: { flex: 1, minHeight: 50, fontSize: SIZES.base, color: COLORS.textPrimary },
   eyeBtn: { padding: 4 },
-  eyeText: { fontSize: 18 },
   errorText: { color: COLORS.error, fontSize: SIZES.sm, marginTop: 4 },
 })

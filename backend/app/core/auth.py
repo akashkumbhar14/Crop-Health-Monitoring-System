@@ -78,7 +78,7 @@ async def get_current_farmer(
     # Fetch full farmer document from MongoDB
     farmer = await db.farmers.find_one({"_id": ObjectId(farmer_id)})
 
-    if not farmer:
+    if not farmer or payload.get("version", 0) != farmer.get("session_version", 0):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Farmer account not found.",

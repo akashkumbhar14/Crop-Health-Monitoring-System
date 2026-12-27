@@ -43,25 +43,31 @@ export async function orders(checkout) {
   return data
 }
 
-export const sendOTP = async (phone) => {
-  const res = await fetch(API.SEND_OTP, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone }),
-  })
-  if (!res.ok) return { status: res.status }
-  return res.json()
+function identity(value) {
+  return value.includes('@') ? { email: value } : { phone: value }
 }
 
-export const verifyOTP = async (phone, otp) => {
-  const res = await fetch(API.VERIFY_OTP, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone, otp }),
-  })
-  if (!res.ok) return { status: res.status }
-  return res.json()
+async function authRequest(path, payload) {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 60000)
+  try {
+    const res = await fetch(BASE_URL + '/api/v1/auth/' + path, {
+      method: 'POST', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    return res.ok ? await res.json() : { status: res.status }
+  } finally {
+    clearTimeout(timeout)
+  }
 }
+
+export const sendOTP = (value, language = 'english', reset = false) =>
+  authRequest(reset ? 'forgot-password' : 'send-otp', { ...identity(value), language })
+
+export const verifyOTP = (value, otp) => authRequest('verify-otp', { ...identity(value), otp })
+export const passwordLogin = (email, password) => authRequest('password-login', { email, password })
+export const resetPassword = (email, otp, password) => authRequest('reset-password', { email, otp, password })
 
 export const completeProfile = async (data) => {
   const res = await privateRequest(API.COMPLETE_PROFILE, {

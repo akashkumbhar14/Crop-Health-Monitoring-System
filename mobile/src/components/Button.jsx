@@ -1,6 +1,7 @@
+import PlantLoader from './PlantLoader'
 import { useTheme } from '../context/ThemeContext'
 import React from 'react'
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, View } from 'react-native'
+import { TouchableOpacity, Text, StyleSheet, View } from 'react-native'
 import { COLORS, RADIUS, FONTS, SIZES } from '../constants/theme'
 
 export default function Button({ title, onPress, variant = 'primary', loading, disabled, icon, style, textStyle }) {
@@ -24,7 +25,7 @@ export default function Button({ title, onPress, variant = 'primary', loading, d
       activeOpacity={0.85}
     >
       {loading ? (
-        <ActivityIndicator color={isOutline ? colors.primary : '#fff'} size="small" />
+        <PlantLoader color={isOutline ? colors.primary : '#fff'} size="small" />
       ) : (
         <View style={styles.row}>
           {icon && <View style={styles.iconWrap}>{icon}</View>}

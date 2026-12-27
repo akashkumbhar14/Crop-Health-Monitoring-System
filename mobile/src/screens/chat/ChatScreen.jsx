@@ -1,10 +1,13 @@
+import PlantLoader from '../../components/PlantLoader'
+import BrandMark from '../../components/BrandMark'
+import Icon from '../../components/Icon'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme, useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   View, Text, StyleSheet, FlatList, TextInput,
   TouchableOpacity, KeyboardAvoidingView, Platform,
-  ActivityIndicator, StatusBar
+  StatusBar
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { sendChatMessage } from '../../services/api'
@@ -87,7 +90,7 @@ export default function ChatScreen({ navigation }) {
         <View style={[styles.msgRow, isUser && styles.msgRowUser]}>
           {!isUser && (
             <View style={styles.botAvatar}>
-              <Text style={styles.botAvatarEmoji}>🌿</Text>
+              <BrandMark size={32} />
             </View>
           )}
           <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleBot]}>
@@ -109,8 +112,8 @@ export default function ChatScreen({ navigation }) {
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel={t("Go back")} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel={t("Go back")} hitSlop={6} style={styles.backBtn}>
+          <Icon name="back" size={21} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>AgroAssist</Text>
@@ -136,10 +139,10 @@ export default function ChatScreen({ navigation }) {
             loading ? (
               <View style={styles.typingRow}>
                 <View style={styles.botAvatar}>
-                  <Text style={styles.botAvatarEmoji}>🌿</Text>
+                  <BrandMark size={32} />
                 </View>
                 <View style={styles.typingBubble}>
-                  <ActivityIndicator size="small" color="#2E6B2E" />
+                  <PlantLoader size="small" color="#2E6B2E" />
                   <Text style={styles.typingText}>{t("AgroAssist is typing...")}</Text>
                 </View>
               </View>
@@ -175,7 +178,7 @@ export default function ChatScreen({ navigation }) {
             maxLength={500}
           />
           <TouchableOpacity onPress={() => navigation.navigate('Predict')} accessibilityLabel={t('Scan Crop')} style={styles.attachBtn}>
-            <Text style={styles.attachIcon}>📎</Text>
+            <Icon name="attach" size={18} />
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -184,7 +187,7 @@ export default function ChatScreen({ navigation }) {
             disabled={!input.trim() || loading}
             style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
           >
-            <Text style={styles.sendIcon}>▶</Text>
+            <Icon name="send" size={18} color="#fff" />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -208,7 +211,6 @@ const baseStyles = StyleSheet.create({
     width: 32, height: 32,
     alignItems: 'center', justifyContent: 'center',
   },
-  backIcon: { fontSize: 20, color: '#fff', fontWeight: '600' },
   headerCenter: { alignItems: 'center' },
   headerTitle: { fontSize: 17, fontWeight: '700', color: '#fff' },
   headerSubtitle: { marginTop: 2, fontSize: 11, color: 'rgba(255,255,255,0.8)' },
@@ -246,7 +248,6 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     flexShrink: 0,
   },
-  botAvatarEmoji: { fontSize: 16 },
   bubble: {
     maxWidth: '78%',
     borderRadius: 18,
@@ -345,12 +346,10 @@ const baseStyles = StyleSheet.create({
     width: 36, height: 36,
     alignItems: 'center', justifyContent: 'center',
   },
-  attachIcon: { fontSize: 18 },
   sendBtn: {
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: '#76C442',
     alignItems: 'center', justifyContent: 'center',
   },
   sendBtnDisabled: { backgroundColor: '#3A5A3A' },
-  sendIcon: { color: '#fff', fontSize: 16, fontWeight: '700' },
 })

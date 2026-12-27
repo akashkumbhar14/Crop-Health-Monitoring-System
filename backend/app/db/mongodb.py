@@ -46,12 +46,27 @@ def get_db() -> AsyncIOMotorDatabase:
     return _db
 
 
+async def ensure_login_indexes(farmers):
+    for key in ("phone", "email"):
+        await farmers.create_index(key, name=f"unique_{key}_string", unique=True,
+                                   partialFilterExpression={key: {"$type": "string"}})
+
+
 async def _create_indexes():
     """Create all indexes at startup. Safe to run multiple times."""
     db = get_db()
 
     # farmers
-    await db.farmers.create_index("phone", unique=True)
+    await ensure_login_indexes(db.farmers)
+    if not settings.is_local and settings.EMAIL_OTP_TRANSPORT != "disabled":
+        indexes = await db.farmers.index_information()
+        if any(spec.get("unique") and spec["key"] == [("phone", 1)]
+               and not spec.get("partialFilterExpression") and not spec.get("sparse")
+               for spec in indexes.values()):
+            raise RuntimeError("Legacy phone index blocks email registration. See backend/EMAIL_LOGIN.md.")
+    await db.email_codes.create_index("email", unique=True)
+    await db.email_codes.create_index("created_at", expireAfterSeconds=300)
+    await db.email_limits.create_index("expires_at", expireAfterSeconds=0)
     await db.farmers.create_index("created_at")
     await db.farmers.create_index([("farm.location", "2dsphere")])
     await db.farms.create_index([("farmer_id", 1), ("name_key", 1)], unique=True)

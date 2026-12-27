@@ -1,3 +1,4 @@
+import Icon from '../../components/Icon'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useThemedStyles } from '../../context/ThemeContext'
@@ -48,9 +49,9 @@ export default function ResultScreen({ route, navigation }) {
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={6} style={styles.backBtn}
           accessibilityRole="button" accessibilityLabel={t('Go back')}>
-          <Text style={styles.backIcon}>←</Text>
+          <Icon name="back" size={21} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>AgroAssist</Text>
         <View style={{ width: 40 }} />
@@ -86,7 +87,7 @@ export default function ResultScreen({ route, navigation }) {
         {treatment_plan?.immediate_steps?.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionIcon}>⚡</Text>
+              <Icon name="pulse" size={18} />
               <Text style={styles.sectionTitle}>{t("Immediate Steps")}</Text>
             </View>
             {treatment_plan.immediate_steps.map((step, i) => (
@@ -106,34 +107,34 @@ export default function ResultScreen({ route, navigation }) {
         {(treatment_plan?.fertilizers?.length > 0 || treatment_plan?.pesticides?.length > 0) && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionIcon}>💊</Text>
+              <Icon name="flask" size={18} />
               <Text style={styles.sectionTitle}>{t("Recommended Treatments")}</Text>
             </View>
             {treatment_plan?.pesticides?.map((p, i) => (
               <View key={i} style={styles.treatmentItem}>
                 <View style={styles.treatmentIconCircle}>
-                  <Text style={styles.treatmentIcon}>🧪</Text>
+                  <Icon name="flask" size={18} />
                 </View>
                 <View style={styles.treatmentInfo}>
                   <Text style={styles.treatmentName}>{p.split('–')[0] || p}</Text>
                   <Text style={styles.treatmentDose}>{p.split('–')[1] || ''}</Text>
                 </View>
                 <TouchableOpacity accessibilityLabel={t('Market')} onPress={() => navigation.navigate('Main', { screen: 'Market' })} style={styles.cartBtn}>
-                  <Text style={styles.cartIcon}>🛒</Text>
+                  <Icon name="Market" size={16} />
                 </TouchableOpacity>
               </View>
             ))}
             {treatment_plan?.fertilizers?.map((f, i) => (
               <View key={i} style={styles.treatmentItem}>
                 <View style={styles.treatmentIconCircle}>
-                  <Text style={styles.treatmentIcon}>🌱</Text>
+                  <Icon name="sprout" size={18} />
                 </View>
                 <View style={styles.treatmentInfo}>
                   <Text style={styles.treatmentName}>{f.split('–')[0] || f}</Text>
                   <Text style={styles.treatmentDose}>{f.split('–')[1] || ''}</Text>
                 </View>
                 <TouchableOpacity accessibilityLabel={t('Market')} onPress={() => navigation.navigate('Main', { screen: 'Market' })} style={styles.cartBtn}>
-                  <Text style={styles.cartIcon}>🛒</Text>
+                  <Icon name="Market" size={16} />
                 </TouchableOpacity>
               </View>
             ))}
@@ -144,12 +145,12 @@ export default function ResultScreen({ route, navigation }) {
         {treatment_plan?.prevention?.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionIcon}>🛡</Text>
+              <Icon name="shield" size={18} />
               <Text style={styles.sectionTitle}>{t("Prevention Measures")}</Text>
             </View>
             {treatment_plan.prevention.map((p, i) => (
               <View key={i} style={styles.preventItem}>
-                <Text style={styles.preventCheck}>✓</Text>
+                <Icon name="check" size={18} />
                 <Text style={styles.preventText}>{p}</Text>
               </View>
             ))}
@@ -160,7 +161,7 @@ export default function ResultScreen({ route, navigation }) {
         {(summary || message) && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionIcon}>📋</Text>
+              <Icon name="list" size={18} />
               <Text style={styles.sectionTitle}>{t("Summary")}</Text>
             </View>
             <Text style={styles.summaryText}>{t(summary || message)}</Text>
@@ -170,7 +171,7 @@ export default function ResultScreen({ route, navigation }) {
         {/* Follow up days */}
         {treatment_plan?.follow_up_days && (
           <View style={styles.followUpBanner}>
-            <Text style={styles.followUpIcon}>📅</Text>
+            <Icon name="calendar" size={18} />
             <Text style={styles.followUpText}>
               {t('Re-check your crop in')}{' '}
               <Text style={styles.followUpDays}>{treatment_plan.follow_up_days} {t('days')}</Text>
@@ -188,7 +189,7 @@ export default function ResultScreen({ route, navigation }) {
             onPress={() => navigation.goBack()}
             style={styles.scanAgainBtn}
           >
-            <Text style={styles.scanAgainIcon}>🔬</Text>
+            <Icon name="Predict" size={18} color="#fff" />
             <Text style={styles.scanAgainText}>{t("Scan Again")}</Text>
           </TouchableOpacity>
         </View>
@@ -197,7 +198,7 @@ export default function ResultScreen({ route, navigation }) {
           onPress={() => navigation.navigate('Chat')}
           style={styles.chatBtn}
         >
-          <Text style={styles.chatBtnText}>{t("💬  Ask Follow-up Question")}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="Chat" size={17} /><Text style={styles.chatBtnText}>{t("Ask Follow-up Question")}</Text></View>
         </TouchableOpacity>
 
       </ScrollView>
@@ -220,7 +221,6 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: '#D0E8CC',
   },
-  backIcon: { fontSize: 18, color: '#1A3A1A', fontWeight: '600' },
   headerTitle: { fontSize: 17, fontWeight: '700', color: '#1A3A1A' },
   notifBtn: {
     width: 36, height: 36, borderRadius: 18,
@@ -292,7 +292,6 @@ const baseStyles = StyleSheet.create({
     gap: 8,
     marginBottom: 14,
   },
-  sectionIcon: { fontSize: 18 },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
@@ -364,7 +363,6 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cartIcon: { fontSize: 14 },
 
   // Prevention
   preventItem: {
@@ -372,12 +370,6 @@ const baseStyles = StyleSheet.create({
     gap: 10,
     marginBottom: 8,
     alignItems: 'flex-start',
-  },
-  preventCheck: {
-    fontSize: 14,
-    color: '#2E6B2E',
-    fontWeight: '700',
-    marginTop: 1,
   },
   preventText: {
     flex: 1,
@@ -405,7 +397,6 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E8F5E9',
   },
-  followUpIcon: { fontSize: 20 },
   followUpText: { fontSize: 13, color: '#4A6741' },
   followUpDays: { fontWeight: '700', color: '#2E6B2E' },
 
@@ -439,7 +430,6 @@ const baseStyles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 14,
   },
-  scanAgainIcon: { fontSize: 16 },
   scanAgainText: { fontSize: 14, fontWeight: '600', color: '#fff' },
   chatBtn: {
     backgroundColor: '#E8F5E9',

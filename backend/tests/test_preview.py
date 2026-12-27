@@ -18,7 +18,7 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(client.get("/health").json()["env"], "local")
                 with self.assertLogs("app.core.otp", level="WARNING") as logs:
                     response = client.post("/api/v1/auth/send-otp", json={"phone": phone})
-                self.assertEqual(response.json()["delivery"], "console")
+                self.assertEqual(response.json()["delivery"], "preview")
                 tokens = client.post("/api/v1/auth/verify-otp", json={
                     "phone": phone, "otp": logs.records[0].args[-1],
                 }).json()

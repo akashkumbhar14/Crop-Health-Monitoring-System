@@ -20,6 +20,10 @@ class ResendTooSoon(Exception):
     pass
 
 
+class RecipientUnavailable(Exception):
+    pass
+
+
 class DeliveryUnavailable(Exception):
     pass
 
@@ -99,6 +103,8 @@ async def request_otp(db, phone):
     except Exception as exc:
         # Never log provider response bodies, phone numbers or credentials.
         logger.error("OTP delivery unavailable (provider code %s)", getattr(exc, "code", None))
+        if getattr(exc, "code", None) in (21211, 21608, 21614):
+            raise RecipientUnavailable from None
         raise DeliveryUnavailable from None
 
     result = await db.otp_store.update_one(

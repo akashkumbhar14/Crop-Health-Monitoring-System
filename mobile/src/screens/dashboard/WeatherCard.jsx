@@ -1,5 +1,6 @@
+import PlantLoader from '../../components/PlantLoader'
 import React, { useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { TYPE } from '../../constants/theme'
@@ -32,7 +33,7 @@ export default function WeatherCard({ dashboard }) {
         </View>
       </View>
       {!point ? <Text style={[TYPE.body, muted, { paddingVertical: 18 }]}>{t('Map your field for farm weather, or use your current location.')}</Text> :
-        weather.loading ? <ActivityIndicator style={s.loading} color={colors.primary} /> :
+        weather.loading ? <PlantLoader size={40} style={s.loading} color={colors.primary} /> :
         !data ? <StatusPanel message={t('Weather update failed')} onRetry={weather.retry} /> :
         <>
           <View style={s.row}>
@@ -68,7 +69,7 @@ export default function WeatherCard({ dashboard }) {
           </View>
         </>}
       {canLocate && <Pressable disabled={locating} accessibilityRole="button" onPress={locate} style={s.locate}>
-        {locating ? <ActivityIndicator color={colors.primary} /> : <Text style={[TYPE.label, primary]}>{t('Use my location')}</Text>}
+        {locating ? <PlantLoader color={colors.primary} /> : <Text style={[TYPE.label, primary]}>{t('Use my location')}</Text>}
       </Pressable>}
       {denied && <Text accessibilityRole="alert" style={[TYPE.caption, { color: colors.error }]}>{t('Could not get your location. Check permissions and try again.')}</Text>}
     </View>

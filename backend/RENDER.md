@@ -1,5 +1,7 @@
 # Free staging API on Render
 
+See [Email and phone login](EMAIL_LOGIN.md) for the Node.js worker, sender settings and existing MongoDB index rollout before enabling email.
+
 This [Blueprint](../render.yaml) runs FastAPI in production mode on a single free Singapore instance. Set OTP_PROVIDER in the Render dashboard. Use `disabled` during initial setup to prevent SMS charges. Keep local preview and console OTP off the public internet.
 
 1. Prepare a dedicated Atlas test database and a user with readWrite only on `agroassist_staging`. Startup creates indexes including TTL indexes. Never use production credentials or real farmer data here.

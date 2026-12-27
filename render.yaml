@@ -5,10 +5,10 @@ services:
     plan: free
     region: singapore
     branch: main
-    rootDir: backend
+    rootDir: .
     autoDeployTrigger: 'off'
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    buildCommand: pip install -r backend/requirements.txt && npm ci --prefix workers/mail --omit=dev && node --version
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION

@@ -1,9 +1,11 @@
+import PlantLoader from '../../components/PlantLoader'
+import Icon from '../../components/Icon'
 import { useLanguage } from '../../context/LanguageContext'
 import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState, useEffect } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Alert, Platform, ActivityIndicator,
+  Alert, Platform,
   RefreshControl, Modal, TextInput, KeyboardAvoidingView
 } from 'react-native'
 import { useAuth } from '../../context/AuthContext'
@@ -164,22 +166,22 @@ export default function ProfileScreen({ navigation, route }) {
             </View>
             {d?.is_profile_complete && (
               <View style={styles.verifiedDot}>
-                <Text style={styles.verifiedDotText}>✓</Text>
+                <Icon name="check" size={11} color="#fff" />
               </View>
             )}
           </View>
           <Text style={styles.farmerName}>{d?.name || t('Farmer')}</Text>
-          <Text style={styles.farmerPhone}>{d?.phone || ''}</Text>
+          <Text style={styles.farmerPhone}>{d?.phone || d?.email || ''}</Text>
           <Text style={styles.farmerLocation}>
-            📍 {t(cropLabel(d?.farm?.crop_type) || 'Farmer')} · {t('India')}
+            {t(cropLabel(d?.farm?.crop_type) || 'Farmer')} · {t('India')}
           </Text>
           {d?.is_profile_complete && (
             <View style={styles.verifiedBadgePill}>
-              <Text style={styles.verifiedBadgeText}>{t("✓ Farmer Verified")}</Text>
+              <Text style={styles.verifiedBadgeText}>{t("Farmer Verified")}</Text>
             </View>
           )}
           <TouchableOpacity style={styles.editProfileBtn} onPress={() => { setEditName(d?.name || ''); setEditModal(true) }}>
-            <Text style={styles.editProfileBtnText}>{t("✏️  Edit Profile")}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="edit" size={17} color="#fff" /><Text style={styles.editProfileBtnText}>{t("Edit Profile")}</Text></View>
           </TouchableOpacity>
         </View>
 
@@ -188,18 +190,18 @@ export default function ProfileScreen({ navigation, route }) {
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>{d.farm?.name || t("Farm Details")}</Text>
             <TouchableOpacity onPress={d.active_farm_id ? openFarm : () => navigation.navigate('Farms')} style={styles.editBtn}>
-              <Text style={styles.editBtnText}>{d.active_farm_id ? t("✏️ Edit") : t('My Farms')}</Text>
+              <Text style={styles.editBtnText}>{d.active_farm_id ? t("Edit") : t('My Farms')}</Text>
             </TouchableOpacity>
           </View>
           {[
-            { icon: '📐', label: 'Farm Area (acres)', value: d?.farm?.area_acres ? `${d.farm.area_acres} ${t(d.farm.area_acres === 1 ? 'acre' : 'acres')}` : 'Not set' },
-            { icon: '💧', label: 'Irrigation Type', value: d?.farm?.irrigation_type || 'Not set' },
-            { icon: '🌍', label: 'Soil Type', value: d?.farm?.soil_type || 'Not set' },
-            { icon: '🌱', label: 'Crop Type', value: cropLabel(d?.farm?.crop_type) || 'Not set' },
+            { icon: 'area', label: 'Farm Area (acres)', value: d?.farm?.area_acres ? `${d.farm.area_acres} ${t(d.farm.area_acres === 1 ? 'acre' : 'acres')}` : 'Not set' },
+            { icon: 'water', label: 'Irrigation Type', value: d?.farm?.irrigation_type || 'Not set' },
+            { icon: 'layers', label: 'Soil Type', value: d?.farm?.soil_type || 'Not set' },
+            { icon: 'sprout', label: 'Crop Type', value: cropLabel(d?.farm?.crop_type) || 'Not set' },
           ].map((item, i) => (
             <View key={i} style={styles.farmRow}>
               <View style={styles.farmIconCircle}>
-                <Text style={styles.farmIcon}>{item.icon}</Text>
+                <Icon name={item.icon} size={18} />
               </View>
               <Text style={styles.farmLabel}>{t(item.label)}</Text>
               <Text style={styles.farmValue}>{t(item.value)}</Text>
@@ -209,20 +211,20 @@ export default function ProfileScreen({ navigation, route }) {
 
         {/* Quick Links */}
         {[
-          { icon: '🌱', label: 'My Farms', desc: 'Register and view your fields', onPress: () => navigation.navigate('Farms') },
-          { icon: '📊', label: 'My Reports', desc: 'View all scan history', onPress: () => navigation.navigate('Predict') },
-          { icon: '💬', label: 'Chat History', desc: 'Past AI conversations', onPress: () => navigation.navigate('Chat') },
-          { icon: '🧹', label: 'Clear Chat Memory', desc: 'Remove conversation history', onPress: handleClearMemory, danger: true },
+          { icon: 'sprout', label: 'My Farms', desc: 'Register and view your fields', onPress: () => navigation.navigate('Farms') },
+          { icon: 'chart', label: 'My Reports', desc: 'View all scan history', onPress: () => navigation.navigate('Predict') },
+          { icon: 'Chat', label: 'Chat History', desc: 'Past AI conversations', onPress: () => navigation.navigate('Chat') },
+          { icon: 'trash', label: 'Clear Chat Memory', desc: 'Remove conversation history', onPress: handleClearMemory, danger: true },
         ].map((item, i) => (
           <TouchableOpacity key={i} onPress={item.onPress} style={[styles.quickLink, item.danger && styles.quickLinkDanger]}>
             <View style={[styles.quickLinkIconCircle, item.danger && { backgroundColor: '#FFEBEE' }]}>
-              <Text style={styles.quickLinkIconText}>{item.icon}</Text>
+              <Icon name={item.icon} size={18} color={item.danger ? "#C0392B" : undefined} />
             </View>
             <View style={styles.quickLinkInfo}>
               <Text style={[styles.quickLinkLabel, item.danger && { color: '#C62828' }]}>{t(item.label)}</Text>
               <Text style={styles.quickLinkDesc}>{t(item.desc)}</Text>
             </View>
-            <Text style={styles.quickLinkArrow}>›</Text>
+            <Icon name="right" size={18} />
           </TouchableOpacity>
         ))}
 
@@ -230,14 +232,14 @@ export default function ProfileScreen({ navigation, route }) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t("App Info")}</Text>
           {[
-            { icon: '📱', label: 'Version', value: '1.0.0' },
-            { icon: '🤖', label: 'AI Model', value: 'DenseNet201' },
-            { icon: '📞', label: 'Phone', value: d?.phone || 'N/A' },
-            { icon: '📅', label: 'Member Since', value: d?.created_at ? new Date(d.created_at).toLocaleDateString(locale, { year: 'numeric', month: 'short' }) : 'N/A' },
+            { icon: 'phone', label: 'Version', value: '1.0.0' },
+            { icon: 'Predict', label: 'AI Model', value: 'DenseNet201' },
+            { icon: d?.phone ? 'phone' : 'mail', label: d?.phone ? 'Phone' : 'Email', value: d?.phone || d?.email || 'N/A' },
+            { icon: 'calendar', label: 'Member Since', value: d?.created_at ? new Date(d.created_at).toLocaleDateString(locale, { year: 'numeric', month: 'short' }) : 'N/A' },
           ].map((item, i) => (
             <View key={i} style={styles.farmRow}>
               <View style={styles.farmIconCircle}>
-                <Text style={styles.farmIcon}>{item.icon}</Text>
+                <Icon name={item.icon} size={18} />
               </View>
               <Text style={styles.farmLabel}>{t(item.label)}</Text>
               <Text style={styles.farmValue}>{t(item.value)}</Text>
@@ -247,11 +249,11 @@ export default function ProfileScreen({ navigation, route }) {
 
         {/* Logout */}
         <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-          <Text style={styles.logoutIcon}>🚪</Text>
+          <Icon name="logout" size={18} color="#C0392B" />
           <Text style={styles.logoutText}>{t("Log Out")}</Text>
         </TouchableOpacity>
 
-        <Text style={styles.footer}>{t("AgroAssist v1.0.0 • Made for Indian Farmers 🇮🇳")}</Text>
+        <Text style={styles.footer}>{t("AgroAssist v1.0.0 • Made for Indian Farmers")}</Text>
       </ScrollView>
 
       {/* Edit Profile Modal */}
@@ -261,7 +263,7 @@ export default function ProfileScreen({ navigation, route }) {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t("Edit Profile")}</Text>
               <TouchableOpacity onPress={() => setEditModal(false)}>
-                <Text style={styles.modalClose}>✕</Text>
+                <Icon name="close" size={18} />
               </TouchableOpacity>
             </View>
 
@@ -280,7 +282,7 @@ export default function ProfileScreen({ navigation, route }) {
               style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
             >
               {saving
-                ? <ActivityIndicator color="#fff" size="small" />
+                ? <PlantLoader color="#fff" size="small" />
                 : <Text style={styles.saveBtnText}>{t("Save Changes")}</Text>
               }
             </TouchableOpacity>
@@ -296,7 +298,7 @@ export default function ProfileScreen({ navigation, route }) {
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{t("Edit Farm Details")}</Text>
                 <TouchableOpacity onPress={() => setFarmModal(false)}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <Icon name="close" size={18} />
                 </TouchableOpacity>
               </View>
 
@@ -350,7 +352,7 @@ export default function ProfileScreen({ navigation, route }) {
                 style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
               >
                 {saving
-                  ? <ActivityIndicator color="#fff" size="small" />
+                  ? <PlantLoader color="#fff" size="small" />
                   : <Text style={styles.saveBtnText}>{t("Save Farm Details")}</Text>
                 }
               </TouchableOpacity>
@@ -386,7 +388,6 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#76C442', alignItems: 'center', justifyContent: 'center',
     borderWidth: 2, borderColor: '#1A3A1A',
   },
-  verifiedDotText: { fontSize: 10, color: '#fff', fontWeight: '700' },
   farmerName: { fontSize: 20, fontWeight: '700', color: '#fff', marginBottom: 2 },
   farmerPhone: { fontSize: 13, color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
   farmerLocation: { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 10 },
@@ -434,11 +435,9 @@ const baseStyles = StyleSheet.create({
   },
   quickLinkDanger: { borderColor: '#FFCDD2', backgroundColor: '#FFF8F8' },
   quickLinkIconCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center' },
-  quickLinkIconText: { fontSize: 18 },
   quickLinkInfo: { flex: 1 },
   quickLinkLabel: { fontSize: 14, fontWeight: '600', color: '#1A3A1A' },
   quickLinkDesc: { fontSize: 11, color: '#4A6741', marginTop: 2 },
-  quickLinkArrow: { fontSize: 20, color: '#4A6741' },
   settingRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0FAF0',
@@ -456,7 +455,6 @@ const baseStyles = StyleSheet.create({
     marginHorizontal: 18, marginBottom: 16, gap: 8,
     borderWidth: 1.5, borderColor: '#FFCDD2',
   },
-  logoutIcon: { fontSize: 18 },
   logoutText: { fontSize: 15, fontWeight: '700', color: '#C62828' },
   footer: { textAlign: 'center', fontSize: 11, color: '#4A6741', paddingHorizontal: 18, marginBottom: 10 },
 
@@ -466,7 +464,6 @@ const baseStyles = StyleSheet.create({
   modalCard: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   modalTitle: { fontSize: 17, fontWeight: '700', color: '#1A3A1A' },
-  modalClose: { fontSize: 20, color: '#888' },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: '#4A6741', marginBottom: 8 },
   fieldInput: {
     backgroundColor: '#F0FAF0', borderRadius: 12, padding: 14,

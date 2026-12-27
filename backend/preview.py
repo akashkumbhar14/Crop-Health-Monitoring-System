@@ -60,14 +60,23 @@ def preview_app():
     from app import main
     from app.db import mongodb
 
+    from app.schemas.farmer_schema import OTPSentResponse
+
+    def preview_response(**values):
+        return OTPSentResponse(**{**values, "delivery": "preview"})
+
     # Replace startup as well as get_db's backing store. No MongoDB client is opened.
     with (
-        patch.multiple(main.settings, APP_ENV="local", SECRET_KEY=secrets.token_urlsafe(48),
+        patch.multiple(main.settings, APP_ENV="local", OTP_PROVIDER="console", SECRET_KEY=secrets.token_urlsafe(48),
                        EXPERT_FARMER_IDS=""),
         patch.object(mongodb, "_db", PreviewDatabase()),
         patch.object(main, "connect_db", mongodb._create_indexes),
         patch.object(main, "close_db"),
+        patch("app.core.otp.secrets") as phone_random,
+        patch("app.core.email_otp.secrets") as email_random,
+        patch("app.api.v1.routes.auth_routes.OTPSentResponse", side_effect=preview_response),
     ):
+        phone_random.randbelow.return_value = email_random.randbelow.return_value = 123456
         yield main.app
 
 

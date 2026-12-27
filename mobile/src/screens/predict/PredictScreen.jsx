@@ -1,3 +1,5 @@
+import PlantLoader from '../../components/PlantLoader'
+import Icon from '../../components/Icon'
 import { useAuth } from '../../context/AuthContext'
 import { useScan } from '../../context/ScanContext'
 import { useLanguage } from '../../context/LanguageContext'
@@ -7,16 +9,16 @@ import React, { useState } from 'react'
 import {
   View, Text, StyleSheet, ScrollView, Image,
   TouchableOpacity, Alert, StatusBar, Platform,
-  TextInput, ActivityIndicator
+  TextInput
 } from 'react-native'
 import Button from '../../components/Button'
 import { predictDisease, fetchPage } from '../../services/api'
 import { launchImageLibrary, launchCamera } from '../../services/imagePicker'
 
 const PLANTS = [
-  { label: 'Sugarcane', value: 'sugarcane', icon: '🌿' },
-  { label: 'Tomato', value: null, icon: '🍅' },
-  { label: 'Wheat', value: null, icon: '🌾' },
+  { label: 'Sugarcane', value: 'sugarcane', icon: 'sprout' },
+  { label: 'Tomato', value: null, icon: 'fruit' },
+  { label: 'Wheat', value: null, icon: 'wheat' },
 ]
 
 const LANGUAGES = [
@@ -103,9 +105,9 @@ function FieldScan({ farmer, navigation }) {
     <View style={styles.root}>
       <StatusBar backgroundColor={dark ? "#18231D" : "#EFF6EE"} barStyle={dark ? "light-content" : "dark-content"} />
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={6} style={styles.backBtn}
           accessibilityRole="button" accessibilityLabel={t('Go back')}>
-          <Text style={styles.backIcon}>←</Text>
+          <Icon name="back" size={21} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>AgroAssist</Text>
         <View style={{ width: 40 }} />
@@ -144,7 +146,7 @@ function FieldScan({ farmer, navigation }) {
           ) : (
             <View style={styles.uploadPlaceholder}>
               <View style={styles.uploadIconCircle}>
-                <Text style={styles.uploadIconEmoji}>🌿</Text>
+                <Icon name="sprout" size={36} />
               </View>
               <Text style={styles.uploadTitle}>{t("Upload Leaf Photo")}</Text>
               <Text style={styles.uploadSubtitle}>
@@ -157,16 +159,16 @@ function FieldScan({ farmer, navigation }) {
         {/* Camera / Gallery */}
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.cameraBtn} onPress={takePhoto}>
-            <Text style={styles.cameraBtnIcon}>📷</Text>
+            <Icon name="camera" size={18} color="#fff" />
             <Text style={styles.cameraBtnText}>{t("Camera")}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.galleryBtn} onPress={pickFromGallery}>
-            <Text style={styles.galleryBtnIcon}>🖼</Text>
+            <Icon name="photo" size={18} />
             <Text style={styles.galleryBtnText}>{t("Gallery")}</Text>
           </TouchableOpacity>
           {image && (
             <TouchableOpacity style={styles.clearBtn} onPress={() => setImage(null)}>
-              <Text style={styles.galleryBtnIcon}>🗑</Text>
+              <Icon name="trash" size={18} color="#C0392B" />
               <Text style={styles.galleryBtnText}>{t("Clear")}</Text>
             </TouchableOpacity>
           )}
@@ -187,7 +189,7 @@ function FieldScan({ farmer, navigation }) {
                 !p.value && styles.cropBtnDisabled,
               ]}
             >
-              <Text style={styles.cropBtnIcon}>{p.icon}</Text>
+              <Icon name={p.icon} size={16} />
               <Text style={[styles.cropBtnText, plant === p.value && styles.cropBtnTextActive]}>
                 {t(p.label)}
               </Text>
@@ -218,10 +220,10 @@ function FieldScan({ farmer, navigation }) {
           activeOpacity={0.85}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" size="small" />
+            <PlantLoader color="#fff" size="small" />
           ) : (
             <>
-              <Text style={styles.analyzeBtnIcon}>🔬</Text>
+              <Icon name="Predict" size={18} color="#fff" />
               <Text style={styles.analyzeBtnText}>{t("Analyze Crop")}</Text>
             </>
           )}
@@ -260,7 +262,6 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: '#D0E8CC',
   },
-  backIcon: { fontSize: 18, color: '#1A3A1A', fontWeight: '600' },
   headerTitle: { fontSize: 17, fontWeight: '700', color: '#1A3A1A' },
   notifBtn: {
     width: 36, height: 36, borderRadius: 18,
@@ -332,7 +333,6 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-  uploadIconEmoji: { fontSize: 28 },
   uploadTitle: {
     fontSize: 15,
     fontWeight: '700',
@@ -367,7 +367,6 @@ const baseStyles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
   },
-  cameraBtnIcon: { fontSize: 16 },
   cameraBtnText: { fontSize: 13, fontWeight: '600', color: '#fff' },
   galleryBtn: {
     flex: 1,
@@ -393,7 +392,6 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FFCDD2',
   },
-  galleryBtnIcon: { fontSize: 16 },
   galleryBtnText: { fontSize: 13, fontWeight: '600', color: '#1A3A1A' },
 
   // Crop Type
@@ -424,7 +422,6 @@ const baseStyles = StyleSheet.create({
     borderColor: '#2E6B2E',
   },
   cropBtnDisabled: { opacity: 0.4 },
-  cropBtnIcon: { fontSize: 14 },
   cropBtnText: { fontSize: 13, fontWeight: '500', color: '#4A6741' },
   cropBtnTextActive: { color: '#2E6B2E', fontWeight: '700' },
 
@@ -454,7 +451,6 @@ const baseStyles = StyleSheet.create({
     gap: 8,
   },
   analyzeBtnDisabled: { opacity: 0.6 },
-  analyzeBtnIcon: { fontSize: 18 },
   analyzeBtnText: {
     fontSize: 16,
     fontWeight: '700',

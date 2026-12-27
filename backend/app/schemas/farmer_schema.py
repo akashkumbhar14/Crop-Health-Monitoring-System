@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import SecretStr, EmailStr, model_validator, BaseModel, Field, StringConstraints, field_validator
 from typing import Annotated, Literal
 from typing import Optional
 from datetime import datetime
@@ -11,7 +11,9 @@ ProfileLanguage = Literal["english", "marathi", "hindi", "kannada", "telugu"]
 
 
 def normalize_phone(v: str) -> str:
-    cleaned = v.strip()
+    cleaned = re.sub(r"[\s()-]", "", v)
+    if re.fullmatch(r"(?:91|0)[6-9][0-9]{9}", cleaned):
+        cleaned = "+91" + cleaned[-10:]
     if not re.match(r"^(?:\+[1-9][0-9]{9,14}|[1-9][0-9]{9})$", cleaned):
         raise ValueError("Invalid phone number. Use format: +919876543210")
     if not cleaned.startswith("+"):
@@ -21,36 +23,65 @@ def normalize_phone(v: str) -> str:
 
 # Request schemas
 
-class SendOTPRequest(BaseModel):
-    phone: str = Field(..., example="+919876543210")
+class LoginIdentity(BaseModel):
+    phone: str | None = None
+    email: EmailStr | None = None
 
     @field_validator("phone")
     @classmethod
-    def validate_phone(cls, v: str) -> str:
-        return normalize_phone(v)
+    def validate_phone(cls, v):
+        return normalize_phone(v) if v is not None else None
 
-
-class VerifyOTPRequest(BaseModel):
-    phone: str = Field(..., example="+919876543210")
-    otp: str = Field(..., pattern=r"^[0-9]{6}$", example="482931")
-
-    @field_validator("phone")
+    @field_validator("email", mode="before")
     @classmethod
-    def validate_phone(cls, v: str) -> str:
-        return normalize_phone(v)
+    def validate_email(cls, v):
+        if v is None:
+            return None
+        if not isinstance(v, str) or any(c in v for c in '<>,;\r\n'):
+            raise ValueError("Use one email address")
+        return v.strip().lower()
+
+    @model_validator(mode="after")
+    def one_identity(self):
+        if (self.phone is None) == (self.email is None):
+            raise ValueError("Provide either phone or email")
+        return self
 
 
-class CompleteProfileRequest(BaseModel):
-    """Called after OTP verification to complete farmer profile."""
-    phone: str = Field(..., example="+919876543210")
-    name: ProfileName = Field(..., example="Ramesh Patil")
-    language: ProfileLanguage = Field(default="english", example="marathi")
+class SendOTPRequest(LoginIdentity):
+    language: ProfileLanguage = "english"
+
+
+class VerifyOTPRequest(LoginIdentity):
+    otp: str = Field(..., pattern=r"^[0-9]{6}$")
+
+
+NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
+
+
+class EmailRequest(LoginIdentity):
+    email: EmailStr
+    phone: None = None
+
+
+class ForgotPasswordRequest(EmailRequest):
+    language: ProfileLanguage = "english"
+
+
+class ResetPasswordRequest(EmailRequest):
+    otp: str = Field(pattern=r"^[0-9]{6}$")
+    password: NewPassword
+
+
+class PasswordLoginRequest(EmailRequest):
+    password: SecretStr = Field(min_length=1, max_length=128)
+
+
+class CompleteProfileRequest(LoginIdentity):
+    password: NewPassword | None = None
+    name: ProfileName
+    language: ProfileLanguage = "english"
     farm: Optional[FarmDetails] = None
-
-    @field_validator("phone")
-    @classmethod
-    def validate_phone(cls, v: str) -> str:
-        return normalize_phone(v)
 
     @field_validator("language", mode="before")
     @classmethod
@@ -81,7 +112,8 @@ class UpdateFarmRequest(UpdateProfileRequest):
 
 class OTPSentResponse(BaseModel):
     message: str
-    phone: str
+    phone: str | None = None
+    email: str | None = None
     delivery: str
 
 
@@ -106,7 +138,8 @@ class FarmerProfileResponse(BaseModel):
     active_farm_id: str | None = None
     id: str
     name: Optional[str] = None
-    phone: str
+    phone: str | None = None
+    email: str | None = None
     language: str = "english"
     farm: Optional[DashboardFarm] = None
     created_at: datetime

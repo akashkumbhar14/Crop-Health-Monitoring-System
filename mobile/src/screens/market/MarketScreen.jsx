@@ -1,6 +1,7 @@
+import PlantLoader from '../../components/PlantLoader'
 import React, { useRef, useState } from 'react'
 import {
-  ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput,
+  Image, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native'
 import { useAuth } from '../../context/AuthContext'
@@ -180,7 +181,7 @@ export default function MarketScreen() {
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
         <View style={s.between}>
           {step === 'Market' ? <Text style={title}>{t('Market')}</Text> :
-            action('← ' + t(stage > 0 ? stages[stage - 1] : 'Market'), () => go(stage > 0 ? stages[stage - 1] : 'Market'))}
+            action(t(stage > 0 ? stages[stage - 1] : 'Market'), () => go(stage > 0 ? stages[stage - 1] : 'Market'))}
           <View style={s.row}>
             {step !== 'My orders' && action(t('My orders'), () => history())}
             {stage < 0 && action(t('Cart') + ' · ' + count, () => { setDirect(null); go('Cart') }, true)}
@@ -257,7 +258,7 @@ export default function MarketScreen() {
           {step === 'My orders' && (next || error) && action(t(error ? 'Retry' : 'Load more'), () => history(!!next))}
           {action(t('Continue shopping'), () => go('Market'), true)}
         </>}
-        {busy && <ActivityIndicator color={color} />}
+        {busy && <PlantLoader color={color} />}
         {!!error && <Text accessibilityRole="alert" style={label}>{t(error)}</Text>}
       </ScrollView>
     </View>

@@ -1,6 +1,8 @@
 # AgroAssist working prototype
 
-**Current priority — [free backend staging](backend/RENDER.md) before 4A.** 3C passed [local checks](mobile/README.md#test-the-application-locally) on Android and desktop web. [PLAN.md](PLAN.md) retains the original milestones.
+Local dual sign-in preview is available. [Email setup and rollout](backend/EMAIL_LOGIN.md) remain pending for Render.
+
+**Current priority — [email login and farmer experience](FARMER_EXPERIENCE_PLAN.md), starting with E1.** 3C passed [local checks](mobile/README.md#test-the-application-locally) on Android and desktop web. [PLAN.md](PLAN.md) retains the original milestones.
 
 - [x] Check staging configuration offline with mocked startup and confirm disabled OTP rejects both endpoints. All 65 backend tests passed.
 - [x] Deploy commit `3747eca` to Render and verify HTTPS health from PowerShell and a physical phone browser.
