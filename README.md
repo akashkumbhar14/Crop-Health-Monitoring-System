@@ -80,4 +80,4 @@ cd ../../mobile
 node --test tests/*.test.mjs
 ```
 
-Automated tests cover isolated behavior. Verify live provider access separately. See [PLAN.md](PLAN.md) for known issues and acceptance criteria, [TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for setup, and [DAILY_REPORTS.md](DAILY_REPORTS.md) for scheduling.
+Automated tests cover isolated behavior. Verify live provider access separately. See [PLAN.md](PLAN.md) for known issues and acceptance criteria and [TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for setup and scheduling.

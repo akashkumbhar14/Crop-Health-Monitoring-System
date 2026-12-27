@@ -245,7 +245,7 @@ The bundled HDF5 sugarcane model runs through the CPU inference code with NumPy,
 
 ### Messaging
 
-Twilio Verify handles phone OTP. Check service permissions, trial restrictions and quotas. Gmail API delivers localized email codes and reset messages. See DAILY_REPORTS.md for the optional report worker, scheduling and SMS requirements. Daily SMS uses a Twilio sending number and can incur charges.
+Twilio Verify handles phone OTP. Check service permissions, trial restrictions and quotas. Gmail API delivers localized email codes and reset messages. See [Daily farm reports](#daily-farm-reports) for the optional report worker, scheduling and SMS requirements. Daily SMS uses a Twilio sending number and can incur charges.
 
 ## Deployment and verification
 
@@ -320,7 +320,13 @@ Set Python 3.12, Node 20 or newer, production mode, a generated secret, MongoDB 
 
 For Android development, configure Android Studio, SDK and JDK, then run `npx expo run:android` from mobile. With the existing Windows build script, prepare native files using `npx expo prebuild --platform android` in a fresh checkout and run `.\build-phone.ps1 -ApiUrl https://your-api-host.example` with your actual server URL. Check the script's drive and signing configuration before distribution. A debug-signed test APK is unsuitable for store release. Rebuild when the embedded API origin changes.
 
-**Optional reports.** Run `python -m app.jobs.daily_reports` from backend for a read-only eligible-account count. It requires MongoDB. It does not validate satellite access or send mail. In GitHub Actions, set repository variables `REPORT_MONGODB_DB_NAME` and `EMAIL_OTP_TRANSPORT`, private secrets `REPORT_MONGODB_URL`, `REPORT_SECRET_KEY`, the Copernicus credentials and required Gmail or SMTP and Twilio secrets. Render variables do not transfer to GitHub. Ensure the runner can reach MongoDB. Keep `DAILY_REPORTS_ENABLED` off until you have tested on isolated accounts. Enabling it permits scheduled delivery and provider charges.
+For a new Render service, use [render.yaml](render.yaml) and start with OTP disabled. Add the service's [outbound IP ranges](https://render.com/docs/outbound-ip-addresses) to Atlas network access. Check database and index startup logs separately from the /health response. Verify private settings in the dashboard after Blueprint updates. Rebuild the APK if the public API URL changes.
+
+### Daily farm reports
+
+Run `python -m app.jobs.daily_reports` from backend for a read-only eligible-account count. It requires MongoDB. It does not validate satellite access or send mail. In GitHub Actions, set repository variables `REPORT_MONGODB_DB_NAME` and `EMAIL_OTP_TRANSPORT`, private secrets `REPORT_MONGODB_URL`, `REPORT_SECRET_KEY`, the Copernicus credentials and required Gmail or SMTP and Twilio secrets. Render variables do not transfer to GitHub. Ensure the runner can reach MongoDB. Keep `DAILY_REPORTS_ENABLED` off until you have tested on isolated accounts. Enabling it permits scheduled delivery and provider charges.
+
+For a real delivery test, use isolated staging accounts. Install mail dependencies with `npm ci --prefix workers/mail` from the repository root. Set `APP_ENV=development` or `production` and `DAILY_REPORTS_ENABLED=true` in the worker environment. From backend, run `python -m app.jobs.daily_reports --send`. Daily SMS requires `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and an SMS-capable `TWILIO_PHONE_NUMBER`. Check delivery logs before retrying to avoid duplicate messages. Disable delivery after testing. For daily delivery at 10 AM India time, schedule one worker at 04:30 UTC.
 
 ### Verify a fresh installation
 

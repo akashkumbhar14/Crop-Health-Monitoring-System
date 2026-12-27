@@ -4,7 +4,7 @@
 
 Use a clean checkout with Node.js 22, JDK 17, Android Studio, Android SDK Platform 36, Build Tools 36.0.0 and platform-tools. Set `ANDROID_HOME` to the SDK and add its `platform-tools` and `emulator` folders to PATH. Use a short Windows path if native build tools report long filenames. The stable application ID is `com.agroassist.crophealth`. Keep it unchanged for updates.
 
-1. Follow the [backend setup](../README.md#1-prepare-the-backend) with local OTP and a disposable local MongoDB. Verify the API health endpoint on the computer. Local mode still uses the configured database. Check the database target first.
+1. Follow the [backend setup](../TECHNICAL_SETUP.md#new-laptop) with local OTP and a disposable local MongoDB. Verify the API health endpoint on the computer. Local mode still uses the configured database. Check the database target first.
 2. Start one Android virtual device in Android Studio. For a phone, use the USB steps below instead. Check that `adb devices` lists the intended target as `device`.
 3. In a fresh PowerShell terminal from the repository root, run the following. Check that no mobile environment file overrides the intended URL.
 
@@ -67,7 +67,7 @@ The [preview](../backend/preview.py) needs the backend and test dependencies, in
 
 **Alternative for Terminal 1 — persistent local MongoDB**
 
-Use this option only with MongoDB listening on the computer and the [backend setup](../README.md#1-prepare-the-backend) complete.
+Use this option only with MongoDB listening on the computer and the [backend setup](../TECHNICAL_SETUP.md#new-laptop) complete.
 
 ```powershell
 Set-Location backend
