@@ -1,9 +1,8 @@
 """Run one daily report pass from an external scheduler. Delivery requires --send."""
 import argparse
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
-import logging
 from pathlib import Path
 import os
 import subprocess
@@ -26,17 +25,23 @@ def contact(farmer):
     return None
 
 
-def report_rows(farms):
+def report_rows(farms, now=None):
+    """Compare the same 30 complete UTC days and thousandths as mobile alerts."""
+    end = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).date()
+    start = (end - timedelta(days=30)).isoformat()
+    stop = end.isoformat()
     rows = []
     for farm in farms:
-        readings = farm.get("readings") or []
-        current = readings[0] if readings else None
-        previous = readings[1] if len(readings) > 1 else None
-        declined = (previous["ndvi"] - current["ndvi"] >= 0.15) if current and previous else None
-        change = current["ndvi"] - previous["ndvi"] if current and previous else None
-        trend = ("unknown" if change is None else "improving" if change >= 0.15
-                 else "declining" if change <= -0.15 else "stable")
-        rows.append({"name": farm["name"], "reading": current, "declined": declined, "trend": trend})
+        by_date = {r["date"]: r for r in farm.get("readings") or []
+                   if start <= r["date"] < stop}
+        recent = [by_date[d] for d in sorted(by_date, reverse=True)[:2]]
+        trend, declined = "unknown", None
+        if len(recent) == 2:
+            change = round(recent[0]["ndvi"] * 1000) - round(recent[1]["ndvi"] * 1000)
+            declined = change <= -150
+            trend = "declining" if declined else "improving" if change >= 150 else "stable"
+        rows.append({"name": farm["name"], "reading": recent[0] if recent else None,
+                     "declined": declined, "trend": trend})
     return rows
 
 
@@ -60,8 +65,10 @@ async def deliver(channel, address, report):
         if not all((settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN, settings.TWILIO_PHONE_NUMBER)):
             raise RuntimeError("SMS configuration missing")
         from app.core.otp import _client
-        await asyncio.to_thread(_client().messages.create, to=address,
+        message = await asyncio.to_thread(_client().messages.create, to=address,
                                 from_=settings.TWILIO_PHONE_NUMBER, body=report["text"])
+        if message.status in {"failed", "undelivered", "canceled"}:
+            raise RuntimeError("SMS delivery failed")
 
 
 async def run(db, send=False, now=None):
@@ -94,7 +101,6 @@ async def run(db, send=False, now=None):
             repo = FarmRepository(db, owner)
             async for farm in db.farms.find({"farmer_id": owner, "alerts": True}):
                 # Renew the lease before each slow satellite request.
-                from datetime import timedelta
                 lease = await db.daily_report_jobs.update_one(
                     {"_id": job["_id"], "lease": job["lease"]},
                     {"$set": {"due": datetime.now(timezone.utc) + timedelta(minutes=5)}})
@@ -107,7 +113,7 @@ async def run(db, send=False, now=None):
                 await queue.finish(job, datetime.now(timezone.utc), success=True)
                 counts["skipped"] += 1
                 continue
-            rows = report_rows(farms)
+            rows = report_rows(farms, now)
             language = farmer.get("language", "english")
             report = {"farms": rows, "language": language}
             if target[0] == "sms":

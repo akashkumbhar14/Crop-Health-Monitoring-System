@@ -1,6 +1,8 @@
 # AgroAssist farmer experience backlog
 
-This is the current work order alongside [the prototype checklist](PROTOTYPE_PLAN.md). Start E1 first. Complete one task per review. For each task record the date, user problem, changed files, why, tests, remaining risks and next ID. Keep provider credentials outside Git and Expo.
+> Historical notes. Follow [PLAN.md](PLAN.md) for the current work order and [TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for installation.
+
+This is a historical feature checklist. See [PLAN.md](PLAN.md) for current priorities. Complete one task per review. For each task record the date, user problem, changed files, why, tests, remaining risks and next ID. Keep provider credentials outside Git and Expo.
 
 ## Email login first
 

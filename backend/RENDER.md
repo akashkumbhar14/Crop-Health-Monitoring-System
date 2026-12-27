@@ -23,6 +23,6 @@ Open the web service's Environment page. Add only the backend variables needed f
 
 Before enabling billable SMS, check Twilio Fraud Guard, destination permissions and trial recipient eligibility. The per-phone cooldown does not cap requests across many numbers. For a private pilot, restrict recipients before public testing. Test one authorized login after redeploying. Health checks do not validate provider credentials.
 
-The current chat route uses Groq. Cloudinary and OpenAI credentials are unnecessary for the current mobile API paths. Configure SMTP separately for the mail worker if deployed.
+The current chat route uses Groq. Cloudinary and OpenAI credentials are unnecessary for the current mobile API paths. For Gmail over HTTPS, configure EMAIL_OTP_TRANSPORT=gmail_api and the four Gmail variables in the [technical guide](../TECHNICAL_SETUP.md).
 
 [Free services](https://render.com/docs/free) sleep after 15 idle minutes. Wake the API through the health endpoint before a demo. Verify memory use during a real leaf scan separately. Use manual deploys for reviewed commits and suspend the service when testing ends.

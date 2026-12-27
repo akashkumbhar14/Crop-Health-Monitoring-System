@@ -1,6 +1,8 @@
 # AgroAssist development guide for VS Code
 
-Open the repository root containing both backend and mobile. Use [PROTOTYPE_PLAN.md](PROTOTYPE_PLAN.md) as the single checklist. This guide explains how to work through it and review each change. [README.md](README.md) covers setup and [DATABASE.md](backend/DATABASE.md) covers data compatibility.
+> Historical notes. Follow [PLAN.md](PLAN.md) for the current work order and [TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for installation.
+
+Open the repository root containing both backend and mobile. Use [PLAN.md](PLAN.md) for current priorities. This guide explains how to work through it and review each change. [README.md](README.md) covers setup and [DATABASE.md](backend/DATABASE.md) covers data compatibility.
 
 ## Paste this into Codex in VS Code
 
