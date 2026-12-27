@@ -1,4 +1,5 @@
-import { smtpTransport } from './digest.js'
+import { gmailTransport } from './gmail.js'
+import { smtpTransport, brandedHtml } from './digest.js'
 
 const messages = {
   punjabi: ['AgroAssist ਲੌਗਇਨ ਕੋਡ', 'ਇਹ ਕੋਡ 5 ਮਿੰਟ ਲਈ ਵੈਧ ਹੈ। ਕਿਸੇ ਨਾਲ ਸਾਂਝਾ ਨਾ ਕਰੋ।'],
@@ -19,6 +20,7 @@ const recovery = {
 }
 
 export function loginTransport(env) {
+  if (env.EMAIL_OTP_TRANSPORT === 'gmail_api') return gmailTransport(env)
   if (env.EMAIL_OTP_TRANSPORT !== 'smtp') throw Error('Email disabled')
   return smtpTransport({ host: env.SMTP_HOST, port: env.SMTP_PORT,
     user: env.SMTP_USER, pass: env.SMTP_PASS })
@@ -38,12 +40,12 @@ export function sendLogin(transport, from, { email, code, language, purpose = 'l
       || !['login', 'reset', 'changed'].includes(purpose)) throw Error('Invalid login message')
   if (purpose === 'changed') {
     const [subject, text] = Object.hasOwn(changed, language) ? changed[language] : changed.english
-    return transport.sendMail({ from: { name: 'AgroAssist', address: from }, to: { address: email }, subject, text })
+    return transport.sendMail({ from: { name: 'AgroAssist', address: from }, to: { address: email }, subject, text, html: brandedHtml(subject, text) })
   }
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw Error('Invalid code')
   const [title, note] = Object.hasOwn(messages, language) ? messages[language] : messages.english
   const subject = purpose === 'reset'
     ? (Object.hasOwn(recovery, language) ? recovery[language] : recovery.english) : title
   return transport.sendMail({ from: { name: 'AgroAssist', address: from }, to: { address: email },
-    subject, text: [subject, code, note].join('\n\n') })
+    subject, text: [subject, code, note].join('\n\n'), html: brandedHtml(subject, [code, note].join('\n\n')) })
 }

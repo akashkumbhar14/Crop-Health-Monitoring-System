@@ -1,4 +1,7 @@
 import nodemailer from 'nodemailer'
+import { advice } from './field-advice.js'
+import { brandedHtml } from './branding.js'
+export { brandedHtml } from './branding.js'
 
 const labels = {
   english: ['Daily farm report', 'Vegetation declined. Inspect the field.', 'No significant decline detected.', 'Insufficient data to compare.', 'No usable reading.'],
@@ -18,21 +21,28 @@ export function smtpTransport({ host, port = 587, user, pass }) {
   })
 }
 
+export function formatDigest(data) {
+  const { subject, text } = sendDigest({ sendMail: message => message }, { ...data, to: 'preview@example.org' })
+  return { subject, text, html: brandedHtml(subject, text) }
+}
+
 export function sendDigest(transport, { from, to, language, farms }) {
   if (typeof to !== 'string' || !/^[^\s@,;<>"]+@[^\s@,;<>"]+$/u.test(to)) {
     throw new Error('Expected one verified recipient')
   }
   if (!Array.isArray(farms) || !farms.length) throw new Error('Empty report')
-  const [subject, decline, stable, unknown, missing] =
-    Object.hasOwn(labels, language) ? labels[language] : labels.english
-  const text = farms.map(({ name, reading, declined }) => {
-    if (!reading) return `${name} — ${missing}`
+  const subject = (Object.hasOwn(labels, language) ? labels[language] : labels.english)[0]
+  const words = Object.hasOwn(advice, language) ? advice[language] : advice.english
+  const text = farms.map(({ name, reading, declined, trend }) => {
+    const state = !reading ? 'missing' : ['improving', 'declining', 'stable', 'unknown'].includes(trend)
+      ? trend : declined === true ? 'declining' : declined === false ? 'stable' : 'unknown'
+    const [condition, action] = words[state]
+    if (!reading) return `${name}\n${condition}\n${action}`
     const { date, ndvi } = reading
     if (!Number.isFinite(ndvi) || Math.abs(ndvi) > 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new Error('Invalid observation')
     }
-    const status = declined === true ? decline : declined === false ? stable : unknown
-    return `${name} — ${date} · NDVI ${ndvi.toFixed(2)}\n${status}`
+    return `${name}\n${condition}\n${action}\n\n${words.date} · ${date}\n${words.score} · ${ndvi.toFixed(2)}`
   }).join('\n\n')
-  return transport.sendMail({ from, to: { address: to }, subject, text })
+  return transport.sendMail({ from, to: { address: to }, subject, text, html: brandedHtml(subject, text) })
 }

@@ -46,6 +46,7 @@ Install backend requirements and run npm ci --prefix workers/mail from the proje
 - Keep OTP_PROVIDER=twilio_verify and the existing Twilio account, token and Verify service settings for phone OTP. OTP_PROVIDER=disabled can disable SMS independently.
 - Render Free blocks outbound SMTP on ports 25, 465 and 587. Run the backend on a host that permits your mailbox SMTP port. No external email API is used.
 - For a host allowing SMTP, set EMAIL_OTP_TRANSPORT=smtp, MAIL_FROM, SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS. Use encrypted transport and an app password where required. Never use the mobile environment for secrets.
+- For Gmail on Render Free, use EMAIL_OTP_TRANSPORT=gmail_api and set GMAIL_USER, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN in Render Environment. Use the sender account to grant only https://www.googleapis.com/auth/gmail.send with offline access. Nodemailer composes the email and Gmail delivers via HTTPS. Keep all secrets outside Git and mobile builds. External OAuth apps in Testing usually require a new token after seven days.
 - The email transport defaults to disabled. Check sending quotas, sender approval and service availability before relying on it. Email codes expire in five minutes and allow five attempts. Resends require 60 seconds. Current limits allow ten requests per client IP per ten-minute window and 100 per UTC day across the deployment. Confirm trusted proxy settings before public use.
 
 ## Existing MongoDB rollout

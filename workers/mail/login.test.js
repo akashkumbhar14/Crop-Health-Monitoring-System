@@ -5,7 +5,7 @@ import { loginTransport, sendLogin } from './login.js'
 import nodemailer from 'nodemailer'
 
 const login = { email: 'test@example.org', code: '000123', language: 'marathi' }
-test('only encrypted Nodemailer SMTP can deliver live codes', () => {
+test('SMTP mode requires encryption and valid configuration', () => {
   assert.throws(() => loginTransport({ EMAIL_OTP_TRANSPORT: 'disabled' }))
   assert.throws(() => loginTransport({ EMAIL_OTP_TRANSPORT: 'smtp' }))
   for (const port of [465, 587]) {

@@ -31,7 +31,7 @@ async def send_otp(request: SendOTPRequest, http: Request, db=Depends(get_db)):
         if request.email:
             await request_email(db, request.email, request.language, http.client.host if http.client else "unknown")
         else:
-            await request_otp(db, request.phone)
+            await request_otp(db, request.phone, request.language)
     except RecipientUnavailable:
         raise HTTPException(403, "SMS unavailable for this number. Try email.") from None
     except ResendTooSoon:

@@ -5,7 +5,8 @@ try {
   process.stdin.setEncoding('utf8')
   for await (const chunk of process.stdin) input += chunk
   await sendLogin(loginTransport(process.env), process.env.MAIL_FROM, JSON.parse(input))
-} catch {
+} catch (error) {
   // Never print recipient, code, credentials or provider responses.
-  process.exitCode = 1
+  process.exitCode = ({ EAUTH: 11, ETIMEDOUT: 12, ECONNECTION: 12, ESOCKET: 12,
+    EDNS: 13, EENVELOPE: 14, EMESSAGE: 15, EOAUTH: 17, EPERMISSION: 18, EQUOTA: 19, EGOOGLE: 20 })[error.code] || 16
 }

@@ -9,6 +9,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.config import settings
+from app.core.sms_messages import sms_code
 
 logger = logging.getLogger(__name__)
 OTP_TTL_SECONDS = 600
@@ -74,7 +75,7 @@ async def store_otp(db, phone, otp, *, throttle=False):
     return challenge
 
 
-async def request_otp(db, phone):
+async def request_otp(db, phone, language="english"):
     if settings.otp_provider == "disabled":
         raise DeliveryUnavailable
     validate_provider()
@@ -96,7 +97,7 @@ async def request_otp(db, phone):
         else:
             message = await asyncio.to_thread(
                 _client().messages.create, to=phone, from_=settings.TWILIO_PHONE_NUMBER,
-                body=f"Your AgroAssist OTP is {otp}. Valid for 10 minutes. Do not share."
+                body=sms_code(otp, language)
             )
             if message.status in {"failed", "undelivered", "canceled"}:
                 raise DeliveryUnavailable

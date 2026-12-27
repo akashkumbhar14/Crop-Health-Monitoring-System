@@ -1,0 +1,64 @@
+name: Daily farm reports
+on:
+  schedule:
+    - cron: '30,40 4 * * *'
+    - cron: '0 5,6,7 * * *'
+  workflow_dispatch:
+    inputs:
+      send:
+        description: Send real reports
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-farm-reports
+  cancel-in-progress: false
+
+jobs:
+  reports:
+    if: github.event_name == 'workflow_dispatch' || vars.DAILY_REPORTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci --prefix workers/mail
+      - name: Run report worker
+        working-directory: backend
+        env:
+          APP_ENV: development
+          SECRET_KEY: ${{ secrets.REPORT_SECRET_KEY }}
+          MONGODB_URL: ${{ secrets.REPORT_MONGODB_URL }}
+          MONGODB_DB_NAME: ${{ vars.REPORT_MONGODB_DB_NAME }}
+          COPERNICUS_CLIENT_ID: ${{ secrets.COPERNICUS_CLIENT_ID }}
+          COPERNICUS_CLIENT_SECRET: ${{ secrets.COPERNICUS_CLIENT_SECRET }}
+          EMAIL_OTP_TRANSPORT: ${{ vars.EMAIL_OTP_TRANSPORT || 'smtp' }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_PHONE_NUMBER: ${{ secrets.TWILIO_PHONE_NUMBER }}
+          DAILY_REPORTS_ENABLED: ${{ vars.DAILY_REPORTS_ENABLED }}
+          SEND_REPORTS: ${{ github.event_name == 'schedule' || inputs.send }}
+        run: |
+          if [ "$SEND_REPORTS" = "true" ] && [ "$DAILY_REPORTS_ENABLED" = "true" ]; then
+            python -m app.jobs.daily_reports --send
+          else
+            python -m app.jobs.daily_reports
+          fi

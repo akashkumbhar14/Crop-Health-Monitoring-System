@@ -40,7 +40,11 @@ class Settings(BaseSettings):
     TWILIO_VERIFY_SERVICE_SID: str = ""
     OTP_PROVIDER: Literal["console", "twilio_verify", "twilio_sms", "disabled"] = "twilio_verify"
     TWILIO_PHONE_NUMBER: str = ""
-    EMAIL_OTP_TRANSPORT: Literal["disabled", "smtp"] = "disabled"
+    EMAIL_OTP_TRANSPORT: Literal["disabled", "smtp", "gmail_api"] = "disabled"
+    GMAIL_USER: str = ""
+    GMAIL_CLIENT_ID: str = ""
+    GMAIL_CLIENT_SECRET: str = ""
+    GMAIL_REFRESH_TOKEN: str = ""
     MAIL_FROM: str = ""
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
