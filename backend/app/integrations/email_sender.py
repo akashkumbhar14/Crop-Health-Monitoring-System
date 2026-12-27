@@ -31,6 +31,9 @@ def mail_environment():
 
 
 async def send_code(email, code, language, purpose="login"):
+    if not WORKER.is_file():
+        logger.error("Missing workers/mail/send-login.js. Deploy from repository root.")
+        raise DeliveryUnavailable
     env = mail_environment()
     try:
         await asyncio.to_thread(
@@ -41,8 +44,11 @@ async def send_code(email, code, language, purpose="login"):
         reason = {11: "authentication", 12: "SMTP network or TLS", 13: "DNS",
                   14: "address rejected", 15: "message rejected", 16: "worker configuration",
                   17: "Google OAuth rejected credentials", 18: "Gmail API permissions or API disabled",
-                  19: "Google quota", 20: "Gmail API network or provider error"}
-        logger.error("Email failed (%s), transport %s", reason.get(exc.returncode, "check Node and npm dependencies"), settings.EMAIL_OTP_TRANSPORT)
+                  19: "Google quota", 20: "Gmail API network or provider error",
+                  21: "missing Node module. Run npm ci --prefix workers/mail --omit=dev"}
+        logger.error("Email failed (%s), worker exit %s, transport %s",
+                     reason.get(exc.returncode, "check Node version and worker files"),
+                     exc.returncode, settings.EMAIL_OTP_TRANSPORT)
         raise DeliveryUnavailable from None
     except subprocess.TimeoutExpired:
         logger.error("Email timed out using %s.", settings.EMAIL_OTP_TRANSPORT)

@@ -24,6 +24,12 @@ class EmailLoginTests(TestCase):
     def post(self, endpoint, **payload):
         return self.client.post("/api/v1/auth/" + endpoint, json=payload)
 
+    def test_failed_login_delivery_can_retry_but_success_is_throttled(self):
+        self.sender.side_effect = [DeliveryUnavailable(), None]
+        for expected in (503, 200, 429):
+            self.assertEqual(self.post("send-otp", email=self.email).status_code, expected)
+        self.assertEqual(self.sender.await_count, 2)
+
     def test_multiple_accounts_normalization_and_replay(self):
         for addr in [self.email, "other@example.org"]:
             self.assertEqual(self.post("send-otp", email=addr.upper(), language="marathi").status_code, 200)

@@ -51,7 +51,15 @@ async def issue_code(db, email, language, purpose, now):
     elif purpose == "reset":
         await send_code(email, code, language, purpose)
     else:
-        await send_code(email, code, language)
+        try:
+            await send_code(email, code, language)
+        except DeliveryUnavailable:
+            # Release only the failed login reservation. Keep global/IP limits and
+            # the uniform password-reset cooldown for unknown accounts.
+            await db.email_codes.update_one(
+                {"email": email, "challenge_id": challenge, "ready": False},
+                {"$set": {"created_at": now - timedelta(seconds=60)}})
+            raise
     result = await db.email_codes.update_one({"email": email, "challenge_id": challenge},
                                              {"$set": {"ready": True}})
     if not result.matched_count:
