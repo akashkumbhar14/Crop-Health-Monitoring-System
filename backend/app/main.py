@@ -14,6 +14,7 @@ from app.api.v1.routes.predictions import router as prediction_router
 from app.api.v1.routes.chat import router as chat_router
 from app.api.v1.routes.orders import router as orders_router
 from app.api.v1.routes.community import router as community_router
+from app.api.v1.routes.news import router as news_router
 from app.api.v1.routes.farms import router as farms_router
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,7 @@ app.include_router(prediction_router, prefix="/api/v1", tags=["Prediction"])
 app.include_router(chat_router, prefix="/api/v1", tags=["Chat"])
 app.include_router(orders_router, prefix="/api/v1", tags=["Orders"])
 app.include_router(community_router, prefix="/api/v1", tags=["Community"])
+app.include_router(news_router, prefix="/api/v1", tags=["News"])
 app.include_router(farms_router, prefix="/api/v1", tags=["Farms"])
 
 

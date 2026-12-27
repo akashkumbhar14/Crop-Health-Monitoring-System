@@ -51,6 +51,40 @@ class ActiveFarmTests(unittest.TestCase):
     def activate(self, oid):
         return self.client.put(f"/farms/{oid}/activate")
 
+    def test_mapped_farms_preserve_estimates_and_isolate_updates(self):
+        self.api_db.farms.insert_one = AsyncMock(side_effect=self.db.farms.insert_one)
+        points = [[74, 17], [74.001, 17], [74.001, 17.001], [74, 17.001]]
+        body = {"name": "North", "crop_type": "Rice", "area_acres": 1.5, "boundary": points}
+        first = self.client.post("/farms", json=body)
+        self.assertEqual(first.status_code, 201, first.text)
+        farm = first.json()
+        self.assertEqual(farm["boundary"], points)
+        self.assertEqual(farm["entered_acres"], 1.5)
+        self.assertEqual(farm["area_acres"], farm["mapped_acres"])
+        self.assertAlmostEqual(farm["area_acres"], 2.93, places=1)
+        self.assertEqual(self.activate(farm["id"]).json()["farm"]["area_acres"], farm["mapped_acres"])
+        overwrite = {"active_farm_id": farm["id"], "farm": {"area_acres": 99}}
+        self.assertEqual(self.client.put("/me/farm", json=overwrite).status_code, 409)
+        other = self.client.post("/farms", json={**body, "name": "South",
+            "boundary": [[x + 1, y] for x, y in points]}).json()
+        self.assertGreater(self.activate(other["id"]).json()["farm"]["location"]["coordinates"][0], 75)
+        url = "/farms/" + farm["id"] + "/boundary"
+        change = {"points": points[:3], "version": farm["version"]}
+        edited = self.client.put(url, json=change).json()
+        self.assertEqual(edited["entered_acres"], 1.5)
+        self.assertLess(edited["area_acres"], farm["area_acres"])
+        self.assertEqual(self.client.put(url, json=change).status_code, 409)
+        self.assertEqual(self.client.get("/me").json()["farm"]["name"], "South")
+        self.assertEqual(self.activate(farm["id"]).json()["farm"]["area_acres"], edited["area_acres"])
+
+    def test_invalid_boundary_or_spoofed_area_cannot_leave_a_partial_farm(self):
+        before = self.db.farms.count_documents({})
+        body = {"name": "North", "crop_type": "Rice", "area_acres": 1.5}
+        for extra in [{"boundary": [[74,17],[74.001,17.001],[74.001,17],[74,17.001]]},
+                      {"boundary": []}, {"mapped_acres": 5}, {"alerts": True}]:
+            self.assertEqual(self.client.post("/farms", json={**body, **extra}).status_code, 422)
+        self.assertEqual(self.db.farms.count_documents({}), before)
+
     def test_selection_persists_without_overwriting_profile(self):
         before = self.client.get("/me").json()
         self.assertEqual(before["farm"]["area_acres"], 10)
@@ -131,7 +165,7 @@ class ActiveFarmTests(unittest.TestCase):
         created = self.client.post("/farms", json=payload)
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json(), {
-            **payload, "id": created.json()["id"], "boundary": None, "mapped_acres": None,
+            **payload, "entered_acres": 2, "id": created.json()["id"], "boundary": None, "mapped_acres": None,
             "readings": [], "checked_at": None, "alerts": False, "version": 0,
         })
         self.assertEqual({row["name"] for row in self.client.get("/farms").json()},
@@ -159,5 +193,11 @@ class ActiveFarmTests(unittest.TestCase):
             result = self.client.post(url, json=payload)
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.json()["span"], 4096)
-            fetch.assert_awaited_once_with(74, 17, False)
+            fetch.assert_awaited_once_with(74, 17, False, close_up=False)
+            near = self.client.post("/farms/draft/imagery", json={**payload, "close_up": True})
+            self.assertEqual(near.json()["span"], 512)
+            fetch.assert_awaited_with(74, 17, False, close_up=True)
+            ndvi = self.client.post(url, json={**payload, "vegetation": True, "close_up": True})
+            self.assertEqual(ndvi.json()["span"], 4096)
+            fetch.assert_awaited_with(74, 17, True, close_up=False)
             self.assertNotIn("boundary", self.db.farms.find_one({"_id": self.east}))

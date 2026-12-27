@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Text, View } from 'react-native'
+import FieldMap from './FieldMap'
+import { fieldZoom, midpoint } from './corners'
 import BoundaryEditor from './BoundaryEditor'
 import VegetationTrend from './VegetationTrend'
 import useFieldRequests from './useFieldRequests'
@@ -25,8 +27,11 @@ export default function FieldMonitor({ farm, onChange, initialEdit = false }) {
 
   return <View style={{ gap: 10, marginTop: 12 }}>
       {farm.boundary && <>
+        <FieldMap readOnly center={midpoint(farm.boundary)} points={farm.boundary}
+          zoom={fieldZoom(farm.boundary)} height={254} />
+        <Text style={text}>{t('Entered area')} · {(farm.entered_acres ?? farm.area_acres).toLocaleString(locale)} {t('acres')}</Text>
         <Text style={text}>{t('Corners')} · {farm.boundary.length}</Text>
-        <Text style={text}>{t('Mapped area')} · {farm.mapped_acres.toLocaleString(locale)} {t('acres')}</Text>
+        <Text style={text}>{t('Mapped area')} · {(farm.mapped_acres ?? farm.area_acres).toLocaleString(locale)} {t('acres')}</Text>
         {farm.alerts && hasDecline(recent) &&
           <Text accessibilityRole="alert" style={{ color: colors.error }}>{alertMessage(recent[1].ndvi, recent[0].ndvi)}</Text>}
         {readings.length >= 2 && <VegetationTrend readings={readings} />}
@@ -43,7 +48,7 @@ export default function FieldMonitor({ farm, onChange, initialEdit = false }) {
       </>}
       <Button title={t('Preview alert')} variant="outline" onPress={() =>
         notify('Sample only', t('Sample only') + '\n' + alertMessage('0.78', '0.58'))} />
-      <Button title={t('Map field')} disabled={busy} variant="outline" onPress={() => {
+      <Button title={t(farm.boundary ? 'Edit boundary' : 'Map field')} disabled={busy} variant="outline" onPress={() => {
         setError('')
         setEditing(true)
       }} />

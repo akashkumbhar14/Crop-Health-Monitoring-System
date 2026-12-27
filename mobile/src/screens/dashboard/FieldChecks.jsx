@@ -5,6 +5,7 @@ import Svg, { Circle } from 'react-native-svg'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { TYPE } from '../../constants/theme'
+import { dailyChecks } from './data'
 import Icon from '../../components/Icon'
 
 export default function FieldChecks({ owner, date, alerts }) {
@@ -27,8 +28,7 @@ export default function FieldChecks({ owner, date, alerts }) {
       return
     }
     AsyncStorage.getItem(key).then(raw => {
-      const entry = JSON.parse(raw || 'null')
-      if (active) setDone(entry?.date === date && Array.isArray(entry.items) ? entry.items : [])
+      if (active) setDone(dailyChecks(owner, date, raw))
     }).catch(() => {
       if (active) { setDone([]); setFailed(true) }
     })

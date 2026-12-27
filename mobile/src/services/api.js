@@ -153,6 +153,18 @@ export const clearChatMemory = async () => {
   return res.json()
 }
 
+export async function farmingNews(language, farmId, signal) {
+  const query = [
+    language && 'language=' + encodeURIComponent(language) + '&text_only=true',
+    farmId && 'farm_id=' + encodeURIComponent(farmId),
+  ].filter(Boolean).join('&')
+  const response = await privateRequest(BASE_URL + '/api/v1/news?' + query, { signal })
+  if (!response.ok) throw new Error('News unavailable')
+  const { items } = await response.json()
+  if (!Array.isArray(items)) throw new Error('Invalid feed')
+  return items
+}
+
 export async function saveLanguage(language) {
   const response = await privateRequest(API.ME, {
     method: 'PUT', body: JSON.stringify({ language }),
@@ -172,9 +184,10 @@ export async function community(payload, id) {
   return response.json()
 }
 
-export async function getImagery(id, [longitude, latitude], vegetation) {
-  const res = await privateRequest(BASE_URL + '/api/v1/farms/' + id + '/imagery', {
-    method: 'POST', body: JSON.stringify({ longitude, latitude, vegetation }),
+export async function getImagery(id, [longitude, latitude], vegetation, closeUp) {
+  const path = (id || 'draft') + '/imagery'
+  const res = await privateRequest(BASE_URL + '/api/v1/farms/' + path, {
+    method: 'POST', body: JSON.stringify({ longitude, latitude, vegetation, close_up: closeUp }),
   })
   if (!res.ok) throw Object.assign(new Error('Imagery unavailable'), { status: res.status })
   return res.json()

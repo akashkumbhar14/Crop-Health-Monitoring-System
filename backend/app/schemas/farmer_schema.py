@@ -7,7 +7,7 @@ import re
 
 
 ProfileName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
-ProfileLanguage = Literal["english", "marathi", "hindi", "kannada", "telugu"]
+ProfileLanguage = Literal["english", "marathi", "hindi", "kannada", "telugu", "punjabi"]
 
 
 def normalize_phone(v: str) -> str:
@@ -79,7 +79,7 @@ class PasswordLoginRequest(EmailRequest):
 
 class CompleteProfileRequest(LoginIdentity):
     password: NewPassword | None = None
-    name: ProfileName
+    name: ProfileName = "Farmer"
     language: ProfileLanguage = "english"
     farm: Optional[FarmDetails] = None
 
@@ -128,6 +128,7 @@ class TokenResponse(BaseModel):
 
 
 class DashboardFarm(FarmDetails):
+    entered_acres: float | None = None
     name: str | None = None
     mapped_acres: float | None = None
     alerts: bool = False

@@ -57,6 +57,19 @@ class FieldTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(corner=corner), self.assertRaises(ValidationError):
                 Boundary(points=[corner, *POINTS[1:]], version=0)
 
+    def test_close_up_preserves_cell_edges_and_transparency(self):
+        from io import BytesIO
+        from PIL import Image
+        from app.integrations.copernicus import close_up_preview
+        sample = Image.new("RGBA", (64, 64), (32, 70, 50, 255))
+        sample.putpixel((0, 0), (0, 0, 0, 0))
+        buffer = BytesIO()
+        sample.save(buffer, format="PNG")
+        with Image.open(BytesIO(close_up_preview(buffer.getvalue()))) as image:
+            self.assertEqual(image.size, (1024, 1024))
+            self.assertEqual(image.getpixel((15, 15))[3], 0)
+            self.assertEqual(image.getpixel((16, 15))[3], 255)
+
     def test_clouds_and_small_fields(self):
         def row(fraction, count):
             def band(mean):
@@ -73,7 +86,7 @@ class FieldTests(unittest.IsolatedAsyncioTestCase):
         farm = dict(_id=oid, name="West", crop_type="Sugarcane", area_acres=3,
                     version=1, boundary=POINTS)
         db.farms.find_one_and_update.return_value = farm
-        db.farms.find_one.return_value = None
+        db.farms.find_one.return_value = {"area_acres": 3}
         await save_boundary(str(oid), Boundary(points=POINTS, version=0), farmer, db)
         query = db.farms.find_one_and_update.await_args.args[0]
         self.assertEqual(query["farmer_id"], farmer["_id"])

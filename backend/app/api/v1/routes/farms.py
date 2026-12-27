@@ -36,8 +36,18 @@ async def farm_page(focus: str | None = None, params=Depends(page_params),
 
 @router.post("", response_model=FarmResponse, status_code=201)
 async def create_farm(payload: CreateFarm, farmer=Depends(get_current_farmer), db=Depends(get_db)):
+    data = payload.model_dump(exclude_none=True)
+    data["entered_acres"] = payload.area_acres
+    if payload.boundary:
+        try:
+            mapped = area_acres(payload.boundary)
+        except ValueError as exc:
+            raise HTTPException(422, "Invalid field boundary") from exc
+        data.update(area_acres=mapped, mapped_acres=mapped, version=1)
+    elif payload.alerts:
+        raise HTTPException(422, "Map a boundary before enabling alerts.")
     try:
-        farm = await FarmRepository(db, farmer["_id"]).create(payload.model_dump())
+        farm = await FarmRepository(db, farmer["_id"]).create(data)
     except DuplicateKeyError as exc:
         raise HTTPException(409, "A farm with this name already exists.") from exc
     return farm_response(farm)
@@ -85,14 +95,24 @@ async def monitor(field_id: str, farmer=Depends(get_current_farmer), db=Depends(
     return farm_response(farm)
 
 
+@router.post("/draft/imagery")
+async def draft_imagery(center: PreviewCenter, farmer=Depends(get_current_farmer)):
+    return await preview_image(center)
+
+
 @router.post("/{field_id}/imagery")
 async def imagery(field_id: str, center: PreviewCenter, farmer=Depends(get_current_farmer), db=Depends(get_db)):
     if not await FarmRepository(db, farmer["_id"]).get(parse_id(field_id), {"_id": 1}):
         raise HTTPException(404, "Field not found")
+    return await preview_image(center)
+
+
+async def preview_image(center):
     if settings.is_local or not (settings.COPERNICUS_CLIENT_ID and settings.COPERNICUS_CLIENT_SECRET):
         raise HTTPException(503, "Satellite service disabled")
     try:
-        image = await satellite_image(center.longitude, center.latitude, center.vegetation)
+        close_up = center.close_up and not center.vegetation
+        image = await satellite_image(center.longitude, center.latitude, center.vegetation, close_up=close_up)
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise HTTPException(502, "Satellite service unavailable") from exc
-    return {"uri": "data:image/png;base64," + b64encode(image).decode("ascii"), "span": 4096}
+    return {"uri": "data:image/png;base64," + b64encode(image).decode("ascii"), "span": 512 if close_up else 4096}

@@ -78,21 +78,41 @@ async def authorization(client):
     return {"Authorization": "Bearer " + token.json()["access_token"]}
 
 
-async def satellite_image(lon, lat, vegetation=False):
-    # Fixed 4096 metre Web Mercator square, aligned with the editor projection.
+def close_up_preview(content):
+    # Keep sensor cells distinct even on devices that blur scaled images.
+    # Contrast is for visual inspection only. NDVI never uses this preview.
+    from io import BytesIO
+    from PIL import Image, ImageOps
+
+    with Image.open(BytesIO(content)) as source:
+        if source.size != (64, 64):
+            raise ValueError("Unexpected preview size")
+        rgba = source.convert("RGBA")
+        enhanced = ImageOps.autocontrast(rgba.convert("RGB"), cutoff=1,
+                                          mask=rgba.getchannel("A"), preserve_tone=True)
+        enhanced.putalpha(rgba.getchannel("A"))
+        output = BytesIO()
+        enhanced.resize((1024, 1024), Image.Resampling.NEAREST).save(output, format="PNG")
+        return output.getvalue()
+
+
+async def satellite_image(lon, lat, vegetation=False, *, close_up=False):
+    # Preserve the same sampling grid for overview and small-field views.
+    radius = 256 if close_up else 2048
+    pixels = radius // 4
     x = 6378137 * radians(lon)
     y = 6378137 * asinh(tan(radians(lat)))
     end = datetime.now(timezone.utc)
     request = {
         "input": {
-            "bounds": {"bbox": [x-2048, y-2048, x+2048, y+2048],
+            "bounds": {"bbox": [x-radius, y-radius, x+radius, y+radius],
                        "properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/3857"}},
             "data": [{"type": "sentinel-2-l2a", "dataFilter": {
                 "timeRange": {"from": (end-timedelta(days=60)).strftime("%Y-%m-%dT00:00:00Z"),
                               "to": end.strftime("%Y-%m-%dT00:00:00Z")},
                 "mosaickingOrder": "leastCC"}}],
         },
-        "output": {"width": 512, "height": 512,
+        "output": {"width": pixels, "height": pixels,
                    "responses": [{"identifier": "default", "format": {"type": "image/png"}}]},
         "evalscript": """//VERSION=3
 function setup(){return {input:["B04","B03","B02","dataMask"],output:{bands:4}};}
@@ -113,4 +133,7 @@ function evaluatePixel(s){
         response.raise_for_status()
         if not response.content.startswith(b"\x89PNG"):
             raise ValueError("Invalid imagery")
+        if close_up:
+            import asyncio
+            return await asyncio.to_thread(close_up_preview, response.content)
         return response.content

@@ -66,9 +66,13 @@ class FarmRepository:
 
     async def save_boundary(self, field_id, payload, area):
         query = self._query(field_id, payload.version)
-        changes = {"boundary": payload.points, "mapped_acres": area, "alerts": payload.alerts}
-        previous = await self.fields.find_one(query, {"boundary": 1})
-        if not previous or previous.get("boundary") != [list(point) for point in payload.points]:
+        previous = await self.fields.find_one(query, {"boundary": 1, "entered_acres": 1, "area_acres": 1})
+        if not previous:
+            return None
+        entered = payload.entered_acres or previous.get("entered_acres") or previous["area_acres"]
+        changes = {"boundary": payload.points, "mapped_acres": area, "area_acres": area,
+                   "entered_acres": entered, "alerts": payload.alerts}
+        if previous.get("boundary") != [list(point) for point in payload.points]:
             changes.update(readings=[], checked_at=None)
         return await self.fields.find_one_and_update(
             query, {"$set": changes, "$inc": {"version": 1}, "$unset": {"refresh_claim": ""}},

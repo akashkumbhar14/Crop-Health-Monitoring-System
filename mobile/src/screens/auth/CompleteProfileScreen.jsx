@@ -1,6 +1,6 @@
 import BrandMark from '../../components/BrandMark'
 import Icon from '../../components/Icon'
-import { useLanguage } from '../../context/LanguageContext'
+import { LANGUAGES, useLanguage } from '../../context/LanguageContext'
 import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native'
@@ -11,12 +11,6 @@ import { validPassword } from '../../services/login'
 import { completeProfile } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 
-const LANGUAGES = [
-  { label: 'English', value: 'english' },
-  { label: 'मराठी', value: 'marathi' },
-  { label: 'हिंदी', value: 'hindi' },
-]
-
 export default function CompleteProfileScreen({ navigation, route }) {
   const { language: preferred } = useLanguage()
   const [language, setLanguage] = useState(preferred)
@@ -25,20 +19,15 @@ export default function CompleteProfileScreen({ navigation, route }) {
   const { farmer, updateFarmer, logout } = useAuth()
   const phone = farmer?.phone || route.params?.phone
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
 
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async () => {
     if (loading) return
-    if (name.trim().length < 2 || name.trim().length > 100) {
-      notify('Error', 'Name must be between 2 and 100 characters.')
-      return
-    }
     if (!phone && password && !validPassword(password)) return notify('Error', 'Use 12 to 128 characters.')
     setLoading(true)
     try {
-      const res = await completeProfile({ ...(phone ? { phone } : { email: farmer.email, password: password || undefined }), name: name.trim(), language })
+      const res = await completeProfile({ ...(phone ? { phone } : { email: farmer.email, password: password || undefined }), name: t('Farmer'), language })
       if (res.id) {
         updateFarmer(res)
       } else {
@@ -57,19 +46,11 @@ export default function CompleteProfileScreen({ navigation, route }) {
         <View style={styles.iconCircle}>
           <BrandMark size={64} />
         </View>
-        <Text style={styles.title}>{t("Complete Profile")}</Text>
-        <Text style={styles.subtitle}>{t("Tell us about yourself")}</Text>
+        <Text style={styles.title}>{t("Welcome to AgroAssist")}</Text>
+        <Text style={styles.subtitle}>{t("Choose your language. Add your farm from My Farms.")}</Text>
       </View>
 
       <View style={[styles.card, SHADOWS.large]}>
-        <Input
-          label={t("Your Name")}
-          value={name}
-          onChangeText={setName}
-          placeholder={t("Enter your full name")}
-          autoCapitalize="words"
-        />
-
         {!phone && <Input label={t('Create password (optional)')} secureTextEntry
           placeholder={t('Use 12 to 128 characters.')} value={password} onChangeText={setPassword} />}
 
@@ -106,9 +87,9 @@ const baseStyles = StyleSheet.create({
   subtitle: { fontSize: SIZES.base, color: COLORS.textMuted, marginTop: 6 },
   card: { backgroundColor: '#fff', borderRadius: RADIUS.xxl, padding: 24, borderWidth: 1, borderColor: COLORS.border },
   sectionLabel: { fontSize: SIZES.sm, fontWeight: FONTS.semiBold, color: COLORS.textSecondary, marginBottom: 12 },
-  languageRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
+  languageRow: { flexWrap: 'wrap', flexDirection: 'row', gap: 10, marginBottom: 24 },
   langBtn: {
-    flex: 1, alignItems: 'center', paddingVertical: 14,
+    flexGrow: 1, flexBasis: '30%', minWidth: 92, alignItems: 'center', paddingVertical: 14,
     borderRadius: RADIUS.md, borderWidth: 1.5, borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
   },

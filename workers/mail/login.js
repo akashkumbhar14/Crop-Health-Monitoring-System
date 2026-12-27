@@ -1,6 +1,7 @@
 import { smtpTransport } from './digest.js'
 
 const messages = {
+  punjabi: ['AgroAssist ਲੌਗਇਨ ਕੋਡ', 'ਇਹ ਕੋਡ 5 ਮਿੰਟ ਲਈ ਵੈਧ ਹੈ। ਕਿਸੇ ਨਾਲ ਸਾਂਝਾ ਨਾ ਕਰੋ।'],
   english: ['Your AgroAssist sign-in code', 'Valid for 5 minutes. Never share this code.'],
   marathi: ['AgroAssist प्रवेश कोड', 'हा कोड ५ मिनिटांसाठी वैध आहे. तो कोणालाही सांगू नका.'],
   hindi: ['AgroAssist लॉगिन कोड', 'यह कोड 5 मिनट तक मान्य है। इसे किसी से साझा न करें।'],
@@ -9,6 +10,7 @@ const messages = {
 }
 
 const recovery = {
+  punjabi: 'AgroAssist ਪਾਸਵਰਡ ਰੀਸੈੱਟ ਕੋਡ',
   english: 'Your AgroAssist password reset code',
   marathi: 'AgroAssist पासवर्ड बदलण्याचा कोड',
   hindi: 'AgroAssist पासवर्ड बदलने का कोड',
@@ -23,6 +25,7 @@ export function loginTransport(env) {
 }
 
 const changed = {
+  punjabi: ['AgroAssist ਪਾਸਵਰਡ ਬਦਲਿਆ ਗਿਆ', 'ਜੇ ਤੁਸੀਂ ਇਹ ਤਬਦੀਲੀ ਨਹੀਂ ਕੀਤੀ ਤਾਂ ਤੁਰੰਤ ਪਾਸਵਰਡ ਬਦਲੋ।'],
   english: ['AgroAssist password changed', 'If this was not you, reset your password immediately.'],
   marathi: ['AgroAssist पासवर्ड बदलला', 'तुम्ही हा बदल केला नसल्यास लगेच पासवर्ड बदला.'],
   hindi: ['AgroAssist पासवर्ड बदला गया', 'यदि आपने यह बदलाव नहीं किया तो तुरंत पासवर्ड बदलें।'],

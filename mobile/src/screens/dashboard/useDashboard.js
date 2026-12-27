@@ -1,9 +1,12 @@
 import { useEffect, useState, useMemo } from 'react'
+import { AppState } from 'react-native'
+import { withNewsText } from './news'
+import { farmingNews } from '../../services/api'
 import * as Location from 'expo-location'
 import { usePublishAlerts } from '../../navigation/AppShell'
 import { useLanguage } from '../../context/LanguageContext'
 import { hasDecline, recentReadings } from '../farms/alerts'
-import { advisories, articles, farmPoint, forecast } from './data'
+import { advisories, devicePoint, selectedPoint, forecast } from './data'
 
 // Requests are independent so a slow news feed cannot block weather or navigation.
 function useResource(load) {
@@ -28,48 +31,60 @@ function useResource(load) {
   return { ...(result.load === load ? result : { loading: true }), retry: () => setRequest(n => n + 1) }
 }
 
-export default function useDashboard(farm, date, fieldKey) {
-  const { language, locale } = useLanguage()
+export default function useDashboard(farm, date, fieldKey, farmId, hour) {
+  const { language } = useLanguage()
   const publish = usePublishAlerts()
-  const [device, setDevice] = useState(null)
-  const [locating, setLocating] = useState(false)
-  const [denied, setDenied] = useState(false)
+  const [attempt, retry] = useState(0)
+  const [position, setPosition] = useState(null)
   const [lon, lat] = Array.isArray(farm?.location?.coordinates) ? farm.location.coordinates : []
-  const saved = useMemo(() => farmPoint([lon, lat]), [lon, lat])
-  const point = saved || (device?.fieldKey === fieldKey ? device : null)
-  const weather = useResource(useMemo(() => signal => point ? forecast(point, signal) : Promise.resolve(null), [point, date]))
-  const news = useResource(useMemo(() => signal => articles(language, locale, signal), [locale, language, date]))
+  const saved = useMemo(() => selectedPoint(farmId, lon, lat), [farmId, lon, lat])
+  const lookup = useMemo(() => ({ fieldKey, attempt }), [fieldKey, attempt, farmId, hour])
+  useEffect(() => {
+    if (farmId) return
+    let active = true
+    devicePoint(Location, attempt > 0).then(result => {
+      if (active) setPosition({ ...result, lookup })
+    }).catch(() => {
+      if (active) setPosition({ failed: true, lookup })
+    })
+    return () => { active = false }
+  }, [lookup, farmId, attempt])
+  useEffect(() => {
+    if (farmId || !position?.blocked) return
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') retry(n => n + 1)
+    })
+    return () => listener.remove()
+  }, [farmId, position])
+  const device = position?.lookup === lookup ? position : null
+  const point = farmId ? saved : device?.point
+  const weather = useResource(useMemo(() => signal => point ? forecast(point, signal) : Promise.resolve(null),
+    [point, fieldKey, date, hour]))
+  const stories = useResource(useMemo(() => signal => farmingNews(null, farmId, signal),
+    [farmId, fieldKey, date, hour, lon, lat, farm?.crop_type]))
+  const text = useResource(useMemo(() => signal =>
+    stories.data?.some(story => story.language !== language)
+      ? farmingNews(language, farmId, signal)
+      : Promise.resolve(null), [stories.data, language, farmId]))
+  const news = {
+    ...stories,
+    translating: text.loading,
+    data: withNewsText(stories.data, text.data, language),
+  }
   const alerts = useMemo(() => advisories(saved ? weather.data : null), [weather.data, saved])
   useEffect(() => {
     const readings = recentReadings(farm?.readings || [])
-    const decline = farm?.alerts && hasDecline(readings)
+    const decline = farmId && farm?.alerts && hasDecline(readings)
     publish(decline ? [{
       id: 'ndvi-' + fieldKey,
-      title: farm.name + ' · NDVI ' + readings[0].date,
+      title: farm.name + ' Â· NDVI ' + readings[0].date,
       description: 'Vegetation declined. Inspect the field.',
     }, ...alerts] : alerts)
-  }, [alerts, publish, farm, date, fieldKey])
+  }, [alerts, publish, farm, date, fieldKey, farmId])
 
-  async function locate() {
-    if (locating) return
-    setLocating(true)
-    setDenied(false)
-    let timeout
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync()
-      if (!permission.granted) throw new Error('Permission denied')
-      const position = await Promise.race([
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-        new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Location timeout')), 12000) }),
-      ])
-      const { longitude, latitude } = position.coords
-      setDevice({ fieldKey, longitude, latitude, source: 'Device location' })
-    } catch {
-      setDenied(true)
-    } finally {
-      clearTimeout(timeout)
-      setLocating(false)
-    }
+  return {
+    weather, news, alerts, point, farmName: farmId && farm?.name,
+    locate: () => retry(n => n + 1), locating: !farmId && !device,
+    denied: device?.denied, blocked: device?.blocked, canLocate: !farmId,
   }
-  return { weather, news, alerts, locate, locating, denied, point, canLocate: !saved }
 }

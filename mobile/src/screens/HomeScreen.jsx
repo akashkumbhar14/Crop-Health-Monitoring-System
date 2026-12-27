@@ -1,3 +1,4 @@
+import FieldLandscape from '../components/FieldLandscape'
 import PlantLoader from '../components/PlantLoader'
 import React, { useEffect, useState } from 'react'
 import {
@@ -19,15 +20,30 @@ import { FarmSummary, CropCheck } from './dashboard/FarmSummary'
 
 const shortcuts = [['Chat', 'AI Assistant'], ['Market', 'Market'], ['Community', 'Community']]
 
+const NewsPhoto = React.memo(function NewsPhoto({ uri, wide }) {
+  const { t } = useLanguage()
+  const [failed, setFailed] = useState(false)
+  const style = wide ? s.photo : s.thumb
+  const source = React.useMemo(() => ({ uri }), [uri])
+  if (uri && !failed) return <Image source={source} style={style} onError={() => setFailed(true)} />
+  return (
+    <View style={[style, s.placeholder]}>
+      <FieldLandscape thumbnail />
+      <Text style={s.credit}>{t('Illustration')}</Text>
+    </View>
+  )
+})
+
 function News({ news, wide }) {
   const { colors } = useTheme()
-  const { t, notify } = useLanguage()
+  const { t, notify, language, locale } = useLanguage()
   const [expanded, setExpanded] = useState(false)
   const limit = wide ? 3 : 2
   return (
     <View style={s.news}>
       <View style={s.row}>
         <Text style={[TYPE.heading, s.grow, { color: colors.textPrimary }]}>{t('Farming News')}</Text>
+        {!!news.data?.length && news.translating && <PlantLoader size={22} color={colors.primary} />}
         {news.data?.length > limit && (
           <Pressable accessibilityRole="button" accessibilityState={{ expanded }} style={s.link}
             onPress={() => setExpanded(value => !value)}>
@@ -43,13 +59,19 @@ function News({ news, wide }) {
               onPress={() => Linking.openURL(item.link).catch(() => notify('Error', 'News is unavailable right now.'))}
               style={({ pressed }) => [s.article, wide ? s.articleWide : s.horizontal,
                 { backgroundColor: colors.backgroundCard, borderColor: colors.borderLight, opacity: pressed ? 0.75 : 1 }]}>
-              {!!item.image && <Image source={{ uri: item.image }} style={wide ? s.photo : s.thumb} />}
+              <NewsPhoto key={item.image || item.link} uri={item.image} wide={wide} />
               <View style={s.articleText}>
                 <View style={s.row}>
                   <Text numberOfLines={1} style={[TYPE.caption, s.grow, { color: colors.primary }]}>{item.source}</Text>
                   <Icon name="external" color={colors.textMuted} size={15} />
                 </View>
                 <Text numberOfLines={3} style={[TYPE.label, { color: colors.textPrimary }]}>{item.title}</Text>
+                {!!item.description && <Text numberOfLines={2} style={[TYPE.body, { color: colors.textSecondary }]}>{item.description}</Text>}
+                <Text style={[TYPE.caption, { color: colors.textMuted }]}>
+                  {new Date(item.published).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {' · ' + t(item.match)}
+                  {item.language !== language && ' · ' + t('Original text')}
+                </Text>
               </View>
             </Pressable>
           ))}
@@ -69,7 +91,8 @@ export default function HomeScreen({ navigation }) {
   const wide = (width >= 900 ? width - 226 : width) >= 736 * fontScale
   const date = now.toDateString()
   const fieldKey = farmer.active_farm_id ? farmer.id + ':' + farmer.active_farm_id : farmer.id
-  const dashboard = useDashboard(farmer?.farm, date, fieldKey)
+  const farm = farmer.active_farm_id ? farmer.farm : null
+  const dashboard = useDashboard(farm, date, fieldKey, farmer.active_farm_id, now.getHours())
   const { news, weather, alerts } = dashboard
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000)
@@ -89,7 +112,8 @@ export default function HomeScreen({ navigation }) {
       notify('Error', 'Request failed. Try again.')
     }
     setNow(new Date())
-    weather.retry()
+    if (dashboard.canLocate) dashboard.locate()
+    else weather.retry()
     news.retry()
   }
   return (
@@ -112,16 +136,16 @@ export default function HomeScreen({ navigation }) {
 
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
-          <FarmSummary choose={() => navigation.navigate('Farms')} farm={farmer?.farm} wide={wide} edit={() => farmer.active_farm_id ? navigation.navigate('Profile', { editFarm: true }) : navigation.navigate('Farms')} />
+          <FarmSummary choose={() => navigation.navigate('Farms')} farm={farm} wide={wide} edit={() => farmer.active_farm_id ? navigation.navigate('Profile', { editFarm: true }) : navigation.navigate('Farms')} />
         </View>
-        <View style={wide && s.right}><SatelliteSummary farm={farmer.farm} now={now}
+        <View style={wide && s.right}><SatelliteSummary farm={farm} now={now}
           open={() => navigation.navigate('Farms', { focusId: farmer.active_farm_id })} /></View>
       </View>
       <View style={[s.grid, wide && s.horizontal]}>
         <View style={wide && s.left}>
           <FieldChecks key={fieldKey + date} date={date} owner={fieldKey} alerts={alerts} />
         </View>
-        <View style={wide && s.right}><WeatherCard dashboard={dashboard} /></View>
+        <View style={wide && s.right}><WeatherCard dashboard={dashboard} mapFarm={() => navigation.navigate('Farms', { focusId: farmer.active_farm_id })} /></View>
       </View>
 
       <View style={[s.grid, wide && s.horizontal]}>
@@ -164,6 +188,8 @@ const s = StyleSheet.create({
   article: { overflow: 'hidden', borderRadius: 16, borderWidth: 1 },
   articleWide: { flexBasis: '31%', flexGrow: 1, maxWidth: '33%' },
   articleText: { flex: 1, padding: 14, gap: 6 },
+  placeholder: { backgroundColor: '#CEE9E5', justifyContent: 'flex-end', overflow: 'hidden' },
+  credit: { alignSelf: 'flex-start', backgroundColor: '#123E32', color: '#fff', fontSize: 11, padding: 4 },
   photo: { width: '100%', height: 115 },
   thumb: { width: 86, minHeight: 96 },
 })

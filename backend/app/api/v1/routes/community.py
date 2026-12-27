@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Literal
+from app.schemas.farmer_schema import ProfileLanguage
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/community")
 class Question(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     text: str = Field(min_length=5, max_length=800)
-    language: Literal["english", "marathi", "hindi"]
+    language: ProfileLanguage
 
 
 class Review(BaseModel):

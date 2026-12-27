@@ -104,7 +104,7 @@ export default function ProfileScreen({ navigation, route }) {
           active_farm_id: farmer.active_farm_id,
           farm: {
             crop_type: editCropType,
-            area_acres: area,
+            ...(!farmer.farm?.mapped_acres && { area_acres: area }),
             soil_type: editSoilType,
             irrigation_type: editIrrigation,
           },
@@ -317,6 +317,7 @@ export default function ProfileScreen({ navigation, route }) {
 
               <Text style={styles.fieldLabel}>{t("Farm Area (acres)")}</Text>
               <TextInput
+                editable={!farmer.farm?.mapped_acres}
                 value={editAreaAcres}
                 onChangeText={setEditAreaAcres}
                 placeholder={t("e.g. 5.5")}
@@ -324,6 +325,7 @@ export default function ProfileScreen({ navigation, route }) {
                 keyboardType="numeric"
               />
 
+              {!!farmer.farm?.mapped_acres && <Text style={styles.fieldLabel}>{t('Edit the boundary in My Farms to change this area.')}</Text>}
               <Text style={styles.fieldLabel}>{t("Soil Type")}</Text>
               <View style={styles.chipRow}>
                 {SOIL_TYPES.map(soil => (

@@ -1,7 +1,7 @@
 import PlantLoader from '../../components/PlantLoader'
 import BrandMark from '../../components/BrandMark'
 import Icon from '../../components/Icon'
-import { useLanguage } from '../../context/LanguageContext'
+import { LANGUAGES, useLanguage } from '../../context/LanguageContext'
 import { useTheme, useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
 import {
@@ -16,7 +16,7 @@ import { indianMobile } from '../../services/login'
 import { sendOTP, passwordLogin } from '../../services/api'
 
 export default function PhoneScreen({ navigation }) {
-  const { t, notify, language } = useLanguage()
+  const { t, notify, language, changeLanguage, changing } = useLanguage()
   const styles = useThemedStyles(baseStyles)
   const { dark, colors } = useTheme()
   const { login } = useAuth()
@@ -80,6 +80,18 @@ export default function PhoneScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <View accessibilityLabel={t('Language')} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 12 }}>
+            {LANGUAGES.map(({ value, label }) => (
+              <TouchableOpacity key={value} accessibilityRole="radio" accessibilityState={{ checked: language === value }}
+                disabled={loading || changing} style={{ paddingHorizontal: 10, minHeight: 44, justifyContent: 'center' }}
+                onPress={() => changeLanguage(value).catch(() => notify('Error', 'Request failed. Try again.'))}>
+                <Text style={{ color: language === value ? colors.primary : colors.textSecondary,
+                  fontWeight: language === value ? '700' : '400', textDecorationLine: language === value ? 'underline' : 'none' }}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           {/* Hero */}
           <View style={styles.heroSection}>
             <View style={{ marginBottom: 14 }}><BrandMark size={82} /></View>

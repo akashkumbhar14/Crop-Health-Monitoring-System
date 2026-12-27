@@ -56,6 +56,9 @@ class FarmerService:
             "name", "area_acres", "crop_type", "soil_type", "irrigation_type",
             "planting_date", "mapped_acres"
         )}
+        details["entered_acres"] = field.get("entered_acres", field.get("area_acres"))
+        if field.get("mapped_acres"):
+            details["area_acres"] = field["mapped_acres"]
         if field.get("boundary"):
             point = Polygon(field["boundary"]).representative_point()
             details["location"] = {"type": "Point", "coordinates": [point.x, point.y]}
@@ -89,8 +92,14 @@ class FarmerService:
             fields["crop_type"] = crop
         if "area_acres" in fields and not 0 < (fields["area_acres"] or 0) < float("inf"):
             raise HTTPException(422, "Enter a positive area.")
-        result = await self.db.farms.update_one(
-            {"_id": current["active_farm_id"], "farmer_id": owner}, {"$set": fields})
+        target = {"_id": current["active_farm_id"], "farmer_id": owner}
+        if "area_acres" in fields:
+            # Legacy profile clients cannot overwrite a mapped measurement.
+            target["mapped_acres"] = None
+            fields["entered_acres"] = fields["area_acres"]
+        result = await self.db.farms.update_one(target, {"$set": fields})
+        if not result.matched_count and "area_acres" in fields:
+            raise HTTPException(409, "Use the boundary editor to change mapped acreage.")
         if not result.matched_count:
             raise HTTPException(404, "Field not found")
         return await self.profile(_serialize_farmer(current))

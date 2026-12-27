@@ -1,6 +1,6 @@
 import PlantLoader from '../../components/PlantLoader'
 import React, { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { TYPE } from '../../constants/theme'
@@ -8,8 +8,8 @@ import Icon from '../../components/Icon'
 import { StatusPanel } from '../../components/LoadingOverlay'
 import { weatherCondition } from './data'
 
-export default function WeatherCard({ dashboard }) {
-  const { weather, point, locate, locating, denied, canLocate } = dashboard
+export default function WeatherCard({ dashboard, mapFarm }) {
+  const { weather, point, locate, locating, denied, canLocate, farmName, blocked } = dashboard
   const { t, locale } = useLanguage()
   const { colors } = useTheme()
   const [selected, select] = useState(null)
@@ -29,10 +29,23 @@ export default function WeatherCard({ dashboard }) {
         <Text style={[TYPE.heading, ink]}>{t('Weather')}</Text>
         <View style={s.location}>
           <Icon name="pin" color={colors.textMuted} size={15} />
-          <Text style={[TYPE.caption, muted, s.shrink]}>{point ? t(point.source) : t('No location')}</Text>
+          <Text style={[TYPE.caption, muted, s.shrink]}>{farmName || (point ? t(point.source) : t('No location'))}</Text>
         </View>
       </View>
-      {!point ? <Text style={[TYPE.body, muted, { paddingVertical: 18 }]}>{t('Map your field for farm weather, or use your current location.')}</Text> :
+      {point && <Text style={[TYPE.caption, muted]}>
+        {point.latitude.toFixed(4)}, {point.longitude.toFixed(4)}
+        {data?.time && ' · ' + t('Weather as of') + ' ' + data.time.replace('T', ' ') + ' (' + t('Location time') + ')'}
+      </Text>}
+      {!point ? <View style={{ paddingVertical: 12 }}>
+        <Text accessibilityRole="alert" style={[TYPE.body, muted]}>{t(!canLocate
+          ? 'Map the selected farm to see its weather.'
+          : locating ? 'Finding your location…' : denied
+            ? 'Location access denied. Allow location in settings or select a mapped farm.'
+            : 'Current location is unavailable. Please retry.')}</Text>
+        {!canLocate && <Pressable accessibilityRole="button" onPress={mapFarm} style={s.locate}>
+          <Text style={[TYPE.label, primary]}>{t('My Farms')}</Text>
+        </Pressable>}
+      </View> :
         weather.loading ? <PlantLoader size={40} style={s.loading} color={colors.primary} /> :
         !data ? <StatusPanel message={t('Weather update failed')} onRetry={weather.retry} /> :
         <>
@@ -71,7 +84,9 @@ export default function WeatherCard({ dashboard }) {
       {canLocate && <Pressable disabled={locating} accessibilityRole="button" onPress={locate} style={s.locate}>
         {locating ? <PlantLoader color={colors.primary} /> : <Text style={[TYPE.label, primary]}>{t('Use my location')}</Text>}
       </Pressable>}
-      {denied && <Text accessibilityRole="alert" style={[TYPE.caption, { color: colors.error }]}>{t('Could not get your location. Check permissions and try again.')}</Text>}
+      {blocked && Platform.OS !== 'web' && <Pressable accessibilityRole="button" onPress={() => Linking.openSettings().catch(locate)}>
+        <Text style={[TYPE.label, primary]}>{t('Open settings')}</Text>
+      </Pressable>}
     </View>
   )
 }

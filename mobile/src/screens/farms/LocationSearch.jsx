@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { parsePoint } from './corners'
 import * as Location from 'expo-location'
 import Button from '../../components/Button'
 import Input from '../../components/Input'
@@ -14,6 +15,7 @@ export default function LocationSearch({ busy, setBusy, setCenter, setZoom, setE
   const text = { color: colors.textSecondary, lineHeight: 21 }
   const [location, setLocation] = useState('')
   const [searchError, setSearchError] = useState('')
+  const [accuracy, setAccuracy] = useState(null)
   const [places, setPlaces] = useState([])
 
   async function locate(gps) {
@@ -22,8 +24,9 @@ export default function LocationSearch({ busy, setBusy, setCenter, setZoom, setE
     setError('')
     setSearchError('')
     const [name, region] = location.trim().split(',').map(part => part.trim())
-    const numeric = location.includes(',') && Number.isFinite(Number(name))
+    const numeric = location.includes('°') || (location.includes(',') && Number.isFinite(Number(name)))
     try {
+      setAccuracy(null)
       setPlaces([])
       if (!gps && !numeric) {
         const url = 'https://geocoding-api.open-meteo.com/v1/search?count=25&language=' +
@@ -38,15 +41,15 @@ export default function LocationSearch({ busy, setBusy, setCenter, setZoom, setE
         if (!matches.length) setSearchError('No matches. Try a nearby town or coordinates.')
         return
       }
-      let pair = location.split(',').map(n => n.trim() ? Number(n) : NaN)
+      let point
       if (gps) {
         if (!(await Location.requestForegroundPermissionsAsync()).granted) throw Error()
-        const { coords } = await Location.getCurrentPositionAsync({})
-        pair = [coords.latitude, coords.longitude]
-      }
-      if (pair.length !== 2 || !(Math.abs(pair[0]) <= 80 && Math.abs(pair[1]) <= 179.9)) throw Error()
-      setCenter([pair[1], pair[0]])
-      setZoom(18)
+        const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest })
+        point = parsePoint(coords.latitude + ',' + coords.longitude)
+        if (Number.isFinite(coords.accuracy)) setAccuracy(Math.ceil(coords.accuracy))
+      } else point = parsePoint(location)
+      setCenter(point)
+      setZoom(19)
     } catch {
       setSearchError(gps || !numeric ? 'Request failed. Try again.' : 'Enter latitude, longitude.')
     } finally {
@@ -62,6 +65,7 @@ export default function LocationSearch({ busy, setBusy, setCenter, setZoom, setE
         <Button title={t('Search')} disabled={busy || location.trim().length < 2} onPress={() => locate(false)} />
         <Button title={t('Use GPS')} variant="outline" disabled={busy} onPress={() => locate(true)} />
       </View>
+      {accuracy !== null && <Text style={text}>{t('GPS accuracy')} ±{accuracy} m · {t('Check the target before adding a corner.')}</Text>}
       {!!searchError && <Text accessibilityRole="alert" style={{ color: colors.error }}>{t(searchError)}</Text>}
       {places.map(place => <Pressable key={place.id} accessibilityRole="button"
         style={{ borderWidth: 1, borderColor: colors.border, padding: 12, borderRadius: 12 }}
@@ -69,7 +73,8 @@ export default function LocationSearch({ busy, setBusy, setCenter, setZoom, setE
           setCenter([place.longitude, place.latitude])
           setZoom(13)
           setLocation(place.name)
-          setPlaces([])
+          setAccuracy(null)
+      setPlaces([])
         }}>
         <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>{place.name}</Text>
         <Text style={text}>{[place.admin2, place.admin1, place.country].filter(Boolean).join(', ')}</Text>

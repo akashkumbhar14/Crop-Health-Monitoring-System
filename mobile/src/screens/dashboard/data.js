@@ -54,21 +54,40 @@ export async function forecast({ latitude, longitude, source }, signal) {
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
   const response = await fetch(url, { signal })
   if (!response.ok) throw new Error('Weather update failed')
-  return observations(await response.json(), source)
+  const data = await response.json()
+  const observed = Date.parse(data.current?.time + 'Z') - data.utc_offset_seconds * 1000
+  const age = Date.now() - observed
+  if (!Number.isFinite(age) || age < -900000 || age > 7200000 ||
+      data.daily?.time?.[0] !== data.current.time.slice(0, 10)) throw new Error('Outdated forecast')
+  return observations(data, source)
 }
 
-export async function articles(language, locale, signal) {
-  const topic = language === 'marathi' ? 'शेती' : 'खेती'
-  const feed = language === 'english'
-    ? 'https://www.thehindu.com/sci-tech/agriculture/feeder/default.rss'
-    : 'https://news.google.com/rss/search?q=' + encodeURIComponent(topic) + '&hl=' + locale + '&gl=IN&ceid=IN:' + locale.slice(0, 2)
-  const response = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(feed), { signal })
-  if (!response.ok) throw new Error('News unavailable')
-  const { items } = await response.json()
-  return (Array.isArray(items) ? items : []).filter(item => item.title && /^https:\/\//i.test(item.link)).slice(0, 6).map(item => {
-    const image = item.enclosure?.link || item.thumbnail
-    const parts = item.title.split(' - ')
-    const source = language === 'english' ? 'The Hindu' : parts.length > 1 ? parts.pop() : 'Google News'
-    return { source, title: parts.join(' - '), link: item.link, image: /^https:\/\//i.test(image) ? image : null }
-  })
+export function selectedPoint(farmId, longitude, latitude) {
+  return farmId ? farmPoint([longitude, latitude]) : null
+}
+
+export function dailyChecks(owner, date, raw) {
+  const entry = JSON.parse(raw || 'null')
+  return owner && entry?.date === date && Array.isArray(entry.items) ? entry.items : []
+}
+
+export async function devicePoint(location, request = false) {
+  let permission = await location.getForegroundPermissionsAsync()
+  if (!permission.granted && permission.canAskAgain !== false &&
+      (request || permission.status === 'undetermined')) {
+    permission = await location.requestForegroundPermissionsAsync()
+  }
+  if (!permission.granted) return { denied: true, blocked: permission.canAskAgain === false }
+  let timeout
+  try {
+    const { coords } = await Promise.race([
+      location.getCurrentPositionAsync({ accuracy: location.Accuracy.Balanced }),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Location timeout')), 12000) }),
+    ])
+    const point = farmPoint([coords.longitude, coords.latitude])
+    if (!point) throw new Error('Invalid position')
+    return { point: { ...point, source: 'Device location' } }
+  } finally {
+    clearTimeout(timeout)
+  }
 }

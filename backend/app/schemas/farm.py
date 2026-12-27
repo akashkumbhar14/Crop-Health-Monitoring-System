@@ -7,14 +7,27 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 
 
-class CreateFarm(BaseModel):
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+Latitude = Annotated[float, Field(ge=-80, le=80)]
+Corners = Annotated[list[tuple[Longitude, Latitude]], Field(min_length=3, max_length=64)]
+Acres = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+
+class FarmDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Label
     crop_type: Label
-    area_acres: float = Field(gt=0, allow_inf_nan=False)
+    area_acres: Acres
 
 
-class FarmResponse(CreateFarm):
+class CreateFarm(FarmDetails):
+    # Older clients add their boundary in a second request.
+    boundary: Corners | None = None
+    alerts: bool = False
+
+
+class FarmResponse(FarmDetails):
+    entered_acres: float
     id: str
     boundary: list[tuple[float, float]] | None = None
     mapped_acres: float | None = None
@@ -35,21 +48,20 @@ def farm_response(document: dict) -> FarmResponse:
         version=document.get("version", 0),
         name=document["name"],
         crop_type=document["crop_type"],
-        area_acres=document["area_acres"],
+        entered_acres=document.get("entered_acres", document["area_acres"]),
+        area_acres=document.get("mapped_acres") or document["area_acres"],
     )
 
 
-Longitude = Annotated[float, Field(ge=-180, le=180)]
-Latitude = Annotated[float, Field(ge=-80, le=80)]
-
-
 class Boundary(BaseModel):
-    points: list[tuple[Longitude, Latitude]] = Field(min_length=3, max_length=64)
+    points: Corners
+    entered_acres: Acres | None = None
     alerts: bool = False
     version: int = Field(ge=0)
 
 
 class PreviewCenter(BaseModel):
+    close_up: bool = False
     vegetation: bool = False
     longitude: Longitude
     latitude: Latitude

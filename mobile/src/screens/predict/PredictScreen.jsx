@@ -2,7 +2,7 @@ import PlantLoader from '../../components/PlantLoader'
 import Icon from '../../components/Icon'
 import { useAuth } from '../../context/AuthContext'
 import { useScan } from '../../context/ScanContext'
-import { useLanguage } from '../../context/LanguageContext'
+import { LANGUAGES, useLanguage } from '../../context/LanguageContext'
 import { useTheme } from '../../context/ThemeContext'
 import { useThemedStyles } from '../../context/ThemeContext'
 import React, { useState } from 'react'
@@ -19,12 +19,6 @@ const PLANTS = [
   { label: 'Sugarcane', value: 'sugarcane', icon: 'sprout' },
   { label: 'Tomato', value: null, icon: 'fruit' },
   { label: 'Wheat', value: null, icon: 'wheat' },
-]
-
-const LANGUAGES = [
-  { label: 'EN', value: 'english' },
-  { label: 'मराठी', value: 'marathi' },
-  { label: 'हिंदी', value: 'hindi' },
 ]
 
 export default function PredictScreen({ navigation }) {
@@ -288,6 +282,7 @@ const baseStyles = StyleSheet.create({
     lineHeight: 30,
   },
   langRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 4,
     marginTop: 6,

@@ -1,16 +1,10 @@
 import React, { useState } from 'react'
 import { Image, Linking, Platform, Text, View } from 'react-native'
 import { closestPin, moveCenter } from './corners'
+import { distanceScale, maxZoom, overlayFrame, project, tileGrid, tileUrl } from './mapTiles'
 import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from 'react-native-svg'
 
-const rad = Math.PI / 180
-
-// Web Mercator world pixels. Store vertices in GeoJSON longitude, latitude order.
-function project([lon, lat], size) {
-  return [(lon + 180) / 360 * size, (1 - Math.asinh(Math.tan(lat * rad)) / Math.PI) * size / 2]
-}
-
-export default function FieldMap({ center, points, zoom, setCenter, setZoom, height, setPoints, remember, overlay, busy, addPin }) {
+export default function FieldMap({ center, points, zoom, setCenter, setZoom, height, setPoints, remember, overlay, busy, addPin, readOnly = false, onImageError }) {
   const drag = React.useRef(null)
   const view = React.useRef()
   const start = (x, y, localX, localY) => {
@@ -46,7 +40,7 @@ export default function FieldMap({ center, points, zoom, setCenter, setZoom, hei
   const map = React.useRef(null)
   const [width, setWidth] = useState(0)
   React.useEffect(() => {
-    if (Platform.OS !== 'web') return
+    if (readOnly || Platform.OS !== 'web') return
     const node = map.current
     const handlers = {
       pointerdown(e) {
@@ -67,25 +61,28 @@ export default function FieldMap({ center, points, zoom, setCenter, setZoom, hei
       wheel(e) {
         e.preventDefault()
         if (!e.deltaY || drag.current) return
-        setZoom(z => Math.max(2, Math.min(19, z - Math.sign(e.deltaY))))
+        setZoom(z => Math.max(2, Math.min(maxZoom, z - Math.sign(e.deltaY))))
       },
     }
     for (const [name, fn] of Object.entries(handlers)) node.addEventListener(name, fn, { passive: false })
     return () => {
       for (const [name, fn] of Object.entries(handlers)) node.removeEventListener(name, fn)
     }
-  }, [setCenter, setZoom])
+  }, [readOnly, setCenter, setZoom])
   const size = 256 * 2 ** zoom
   const [x, y] = project(center, size)
   const left = x - width / 2
   const top = y - height / 2
+  const scale = distanceScale(center[1], zoom)
+  const { level, edge } = tileGrid(zoom)
   const tiles = []
-  for (let i = Math.floor(left / 256); i * 256 < left + width; i++) {
-    for (let j = Math.floor(top / 256); j * 256 < top + height; j++) {
-      if (i < 0 || j < 0 || i >= 2 ** zoom || j >= 2 ** zoom) continue
-      const uri = 'https://tile.openstreetmap.org/' + zoom + '/' + i + '/' + j + '.png'
-      tiles.push(<Image draggable={false} key={uri} source={{ uri, headers: { 'User-Agent': 'AgroAssist/1.0 (github.com/akashkumbhar14/Crop-Health-Monitoring-System)' } }}
-        style={{ position: 'absolute', left: i * 256 - left, top: j * 256 - top, width: 256, height: 256 }} />)
+  for (let i = Math.floor(left / edge); width && i * edge < left + width; i++) {
+    for (let j = Math.floor(top / edge); j * edge < top + height; j++) {
+      if (i < 0 || j < 0 || i >= 2 ** level || j >= 2 ** level) continue
+      const uri = tileUrl(level, i, j)
+      const source = { uri, headers: { 'User-Agent': 'AgroAssist/1.0 (github.com/akashkumbhar14/Crop-Health-Monitoring-System)' } }
+      tiles.push(<Image draggable={false} key={uri} source={source} resizeMode="stretch"
+        style={{ position: 'absolute', left: i * edge - left, top: j * edge - top, width: edge, height: edge }} />)
     }
   }
   const pixels = points.map(p => {
@@ -93,13 +90,12 @@ export default function FieldMap({ center, points, zoom, setCenter, setZoom, hei
     return [a - left, b - top]
   })
   view.current = { center, zoom, height, points, pixels, busy, addPin }
-  const [ox, oy] = overlay ? project(overlay.center, size) : [0, 0]
-  const side = overlay ? overlay.span * size / 40075016.686 : 0
+  const frame = overlay && overlayFrame(overlay, size)
   return <>
     <View ref={map} onLayout={e => setWidth(e.nativeEvent.layout.width)}
       style={{ height, overflow: 'hidden', borderRadius: 12, backgroundColor: '#dce6db',
-        ...(Platform.OS === 'web' && { touchAction: 'none', cursor: 'grab', userSelect: 'none' }) }}
-      {...(Platform.OS !== 'web' && {
+        ...(!readOnly && Platform.OS === 'web' && { touchAction: 'none', cursor: 'grab', userSelect: 'none' }) }}
+      {...(!readOnly && Platform.OS !== 'web' && {
         onStartShouldSetResponder: () => true,
         onResponderTerminationRequest: () => false,
         onResponderGrant: ({ nativeEvent: e }) => start(e.pageX, e.pageY, e.locationX, e.locationY),
@@ -109,20 +105,20 @@ export default function FieldMap({ center, points, zoom, setCenter, setZoom, hei
       })}>
       <View pointerEvents="none" style={{ flex: 1 }}>
         {width > 0 && tiles}
-        {overlay && <Image source={{ uri: overlay.uri }} resizeMode="stretch" style={{
-          position: 'absolute', left: ox - left - side / 2, top: oy - top - side / 2, width: side, height: side,
-        }} />}
+        {overlay && <Image source={{ uri: overlay.uri }} resizeMode="stretch" onError={onImageError}
+          style={{ position: 'absolute', ...frame, left: frame.left - left, top: frame.top - top,
+            ...(Platform.OS === 'web' && !overlay.bounds && { imageRendering: 'pixelated' }) }} />}
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height, zIndex: 5 }}>
         <Svg width={width || 1} height={height}>
           {pixels.length >= 3 && <Polygon points={pixels.map(p => p.join(',')).join(' ')}
-            fill={overlay ? '#ffcc0018' : '#00845444'} stroke={overlay ? '#ffdf50' : '#005834'} strokeWidth={3} />}
+            fill={overlay ? '#ffcc0010' : '#00845444'} stroke={overlay ? '#ffdf50' : '#005834'} strokeWidth={3} />}
           {pixels.length === 2 && <Polyline points={pixels.map(p => p.join(',')).join(' ')}
             stroke="#005834" strokeWidth={3} />}
           {pixels.map(([cx, cy], i) => <Circle key={i} cx={cx} cy={cy} r={13}
             fill={i === 0 ? '#8e1743' : '#1146bd'} stroke="white" strokeWidth={3} />)}
           {pixels.map(([cx, cy], i) => <SvgText key={'n' + i} x={cx} y={cy + 4}
             fontSize={11} fontWeight="bold" textAnchor="middle" fill="white">{String(i + 1)}</SvgText>)}
-          {closestPin(pixels, width / 2, height / 2) < 0 && [5, 2].map(weight => {
+          {!readOnly && closestPin(pixels, width / 2, height / 2) < 0 && [5, 2].map(weight => {
             const stroke = weight === 5 ? 'white' : '#bd2515'
             return <React.Fragment key={weight}>
               <Line x1={width / 2 - 16} x2={width / 2 + 16} y1={height / 2} y2={height / 2}
@@ -132,6 +128,10 @@ export default function FieldMap({ center, points, zoom, setCenter, setZoom, hei
             </React.Fragment>
           })}
         </Svg>
+        <View style={{ position: 'absolute', bottom: 7, right: 7, padding: 4, borderRadius: 4, backgroundColor: '#ffffffde' }}>
+          <Text style={{ color: '#14382F', fontSize: 11, textAlign: 'center' }}>{scale.label}</Text>
+          <View style={{ width: scale.width, borderBottomWidth: 2, borderColor: '#14382F' }} />
+        </View>
         </View>
       </View>
     </View>

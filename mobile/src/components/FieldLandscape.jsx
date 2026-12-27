@@ -3,9 +3,9 @@ import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Path, G, Defs, LinearGradient, Stop, Rect } from 'react-native-svg'
 
 // Decorative field rows fade into the farm card so text stays readable.
-export default function FieldLandscape({ wide }) {
+export default function FieldLandscape({ wide, thumbnail = false }) {
   return (
-    <View pointerEvents="none" accessible={false} style={[styles.art, { width: wide ? '60%' : '44%' }]}>
+    <View pointerEvents="none" accessible={false} style={[styles.art, { width: thumbnail ? '100%' : wide ? '60%' : '44%' }]}>
       <Svg width="100%" height="100%" viewBox="0 0 520 200" preserveAspectRatio="xMaxYMax slice">
         <Circle cx="432" cy="75" r="40" fill="#F8D982" />
         <Path fill="#478E68" d="M0 112 Q110 20 242 85 T520 59V200H0Z" />
@@ -21,7 +21,7 @@ export default function FieldLandscape({ wide }) {
         <Path fill="#296E45" d="M520 127Q392 141 322 200H520Z" />
         <Path fill="none" stroke="#73AC60" strokeWidth="6" d="M540 138Q430 148 371 204 M540 157Q465 164 422 204 M540 178Q500 179 475 204" />
       </Svg>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+      {!thumbnail && <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <LinearGradient id="fieldFade" x1="0" x2="1" y1="0" y2="0">
             <Stop offset={wide ? 0 : 0.22} stopColor="#135C40" />
@@ -29,7 +29,7 @@ export default function FieldLandscape({ wide }) {
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#fieldFade)" />
-      </Svg>
+      </Svg>}
     </View>
   )
 }

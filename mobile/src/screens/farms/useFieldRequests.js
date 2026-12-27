@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getImagery, updateField } from '../../services/api'
+import { farms, getImagery, updateField } from '../../services/api'
 
 export default function useFieldRequests(farm, onChange) {
   const pending = useRef(false)
@@ -17,7 +17,7 @@ export default function useFieldRequests(farm, onChange) {
       return true
     } catch (e) {
       setError({
-        409: 'Reopen My Farms.',
+        409: farm.id ? 'Reopen My Farms.' : 'A farm with this name already exists.',
         422: 'Check the corners and field size.',
         423: 'Satellite check in progress. Try again shortly.',
         503: 'Satellite checks are disabled.',
@@ -29,16 +29,16 @@ export default function useFieldRequests(farm, onChange) {
     }
   }
 
-  function imagery(center, vegetation) {
+  function imagery(center, vegetation, closeUp) {
     return run(async () => {
-      const result = await getImagery(farm.id, center, vegetation)
+      const result = await getImagery(farm.id, center, vegetation, closeUp)
       setOverlay({ ...result, center, vegetation })
     })
   }
 
   function submit(boundary = null) {
     return run(async () => {
-      const updated = await updateField(farm.id, boundary)
+      const updated = farm.id ? await updateField(farm.id, boundary) : await farms(boundary)
       await onChange(updated)
     })
   }

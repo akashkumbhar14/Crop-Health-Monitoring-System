@@ -1,5 +1,8 @@
 """One bounded Groq request per question, without paid embeddings."""
+from typing import get_args
+
 import httpx
+from app.schemas.farmer_schema import ProfileLanguage
 
 from app.config import settings
 
@@ -8,7 +11,7 @@ async def advise(message, language, context=""):
     if not settings.GROQ_API_KEY:
         return None
     language = language.lower()
-    if language not in ("english", "marathi", "hindi"):
+    if language not in get_args(ProfileLanguage):
         language = "english"
     prompt = (
         f"Answer only in {language}. You are a crop advisor for farmers in India. "

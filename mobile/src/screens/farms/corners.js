@@ -26,14 +26,27 @@ export function appendCorner(points, point) {
   return [...points, point]
 }
 
+function angle(value, axis) {
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(value)) return Number(value)
+  const dms = value.match(/^(\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d+(?:\.\d+)?)\s*["″”]?\s*([NSEW])$/i)
+  if (!dms || +dms[2] >= 60 || +dms[3] >= 60 ||
+      !axis.includes(dms[4].toUpperCase())) throw Error('Invalid angle')
+  return (+dms[1] + dms[2] / 60 + dms[3] / 3600) * (/[SW]/i.test(dms[4]) ? -1 : 1)
+}
+
+export function parsePoint(line) {
+  const dms = line.trim().match(/^(.+[NS])[\s,]+(.+[EW])$/i)
+  const pair = dms ? dms.slice(1) : line.split(',')
+  if (pair.length !== 2) throw Error('Invalid coordinates')
+  const lat = angle(pair[0].trim(), 'NS')
+  const lon = angle(pair[1].trim(), 'EW')
+  if (Math.abs(lat) > 80 || Math.abs(lon) > 179.9) throw Error('Invalid coordinates')
+  return [lon, lat]
+}
+
 export function parseCorners(text) {
-  const points = text.trim().split(/\r?\n/).map(line => {
-    const match = line.match(/^\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*$/)
-    if (!match || Math.abs(Number(match[1])) > 80 || Math.abs(Number(match[2])) > 179.9) {
-      throw new Error('Invalid coordinates')
-    }
-    return [Number(match[2]), Number(match[1])]
-  })
+  const points = text.trim().split(/\r?\n/).filter(line => line.trim()).map(line =>
+    parsePoint(line.trim().replace(/,$/, '')))
   if (points.length < 3 || points.length > 64 ||
       new Set(points.map(point => point.join(','))).size !== points.length) {
     throw new Error('Invalid corners')

@@ -7,13 +7,16 @@ import translations from '../constants/translations.json'
 import { saveLanguage } from '../services/api'
 
 export const LANGUAGES = [
-  { label: 'English', value: 'english' },
-  { label: 'मराठी', value: 'marathi' },
-  { label: 'हिंदी', value: 'hindi' },
+  { label: 'English', value: 'english', locale: 'en-IN' },
+  { label: 'मराठी', value: 'marathi', locale: 'mr-IN' },
+  { label: 'हिंदी', value: 'hindi', locale: 'hi-IN' },
+  { label: 'తెలుగు', value: 'telugu', locale: 'te-IN' },
+  { label: 'ಕನ್ನಡ', value: 'kannada', locale: 'kn-IN' },
+  { label: 'ਪੰਜਾਬੀ', value: 'punjabi', locale: 'pa-IN' },
 ]
 
 const Locale = createContext(null)
-const locales = { english: 'en-IN', marathi: 'mr-IN', hindi: 'hi-IN' }
+const locales = Object.fromEntries(LANGUAGES.map(({ value, locale }) => [value, locale]))
 
 export function translate(language, text) {
   return translations[text]?.[language] ?? text
@@ -44,7 +47,7 @@ export function LanguageProvider({ children }) {
     if (changing || value === language || !locales[value]) return
     setChanging(true)
     try {
-      if (profile) updateFarmer(await saveLanguage(value))
+      if (profile) updateFarmer({ language: (await saveLanguage(value)).language })
       else {
         await AsyncStorage.setItem('app_language', value)
         setSaved(value)
